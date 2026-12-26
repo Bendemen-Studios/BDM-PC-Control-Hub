@@ -259,3 +259,6 @@ Compact device model cards, expandable diagnostics and shorter UI labels. See [r
 
 ### RC23.4
 GitHub-hosted signed release workflow, gated by successful tests and configured signing credentials. See [cloud release setup](docs/rc234.md).
+
+### RC23.5
+Optional free private cloud signing and one-time owner setup. See [documentation](docs/rc235.md).

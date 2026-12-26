@@ -49,7 +49,7 @@ foreach($line in ($releases -split "`n")){
 $tags=Api "repos/$repo/git/matching-refs/tags/$tag"
 if(@($tags|Where-Object {$_.ref -ceq "refs/tags/$tag"}).Count -gt 0){throw 'Tag already exists; refusing overwrite.'}
 if([string]::IsNullOrWhiteSpace($env:BDM_SIGNING_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:BDM_SIGNING_PFX_PASSWORD)){throw 'Configure the code-signing certificate secrets in GitHub environment release-signing.'}
-$cert=$null;$pfxFile=$null;$imported=@()
+$cert=$null;$pfxFile=$null;$imported=@();$temporaryTrust=@()
 try{
  # Never commit the PFX, expose it as an artifact, print it, or reuse the runner.
  $pfxFile=Join-Path $env:RUNNER_TEMP ([Guid]::NewGuid().ToString('N')+'.pfx')
@@ -62,6 +62,23 @@ try{
  $valid=@($imported|Where-Object {$_.HasPrivateKey -and (Pin $_) -ceq $pin -and $_.NotBefore -le (Get-Date) -and $_.NotAfter -gt (Get-Date) -and (@($_.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value }) -contains '1.3.6.1.5.5.7.3.3')})
  if($valid.Count -ne 1){throw 'No unique valid code-signing certificate matches the public pin.'}
  $cert=$valid[0]
+ if($env:BDM_PRIVATE_SIGNING -eq 'true'){
+  # Trust only the exact pinned non-CA code-signing certificate on this disposable runner.
+  $eku=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })
+  $ca=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] -and $_.CertificateAuthority })
+  if($cert.Subject -cne $cert.Issuer -or $ca.Count -ne 0 -or $eku.Count -ne 1 -or $eku[0] -ne '1.3.6.1.5.5.7.3.3'){throw 'Private signing requires a pinned, self-issued non-CA code-signing-only certificate.'}
+  $public=[Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
+  foreach($storeName in @('Root','TrustedPublisher')){
+   $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
+   try{
+    $store.Open('ReadWrite')
+    if(!($store.Certificates | Where-Object { (Pin $_) -ceq $pin })){
+     $store.Add($public)
+     $temporaryTrust+=$storeName
+    }
+   }finally{$store.Close()}
+  }
+ }
  Assert-Main
  $signature=Set-AuthenticodeSignature -LiteralPath $setup.FullName -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
  Assert-Signature $setup.FullName
@@ -73,7 +90,7 @@ try{
  $m|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
  Assert-Main
  # Publish only a verified pair. A failed/interrupted draft is never exposed to the updater.
- Gh @('release','create',$tag,$setup.FullName,$manifest,'--repo',$repo,'--target',$sha,'--draft','--prerelease','--title',"BDM PC Control Hub $version",'--notes',"Signed and tested release from main $sha.")|Out-Null
+ Gh @('release','create',$tag,$setup.FullName,$manifest,'--repo',$repo,'--target',$sha,'--draft','--prerelease','--title',"BDM PC Control Hub $version",'--notes',$(if($env:BDM_PRIVATE_SIGNING -eq 'true'){"Private-test signing only. Install only on PCs that explicitly trust the pinned Bendemen test certificate. Tested main $sha."}else{"Signed and tested release from main $sha."}))|Out-Null
  $drafts=@((Api "repos/$repo/releases?per_page=100")|Where-Object {$_.tag_name -ceq $tag -and $_.draft})
  if($drafts.Count -ne 1 -or @($drafts[0].assets).Count -ne 2){throw 'Draft release verification failed.'}
  $draft=Api "repos/$repo/releases/$($drafts[0].id)"
@@ -91,5 +108,9 @@ try{
  if($env:GITHUB_STEP_SUMMARY){Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Signed update published: https://github.com/$repo/releases/tag/$tag"}
 }finally{
  if($pfxFile -and (Test-Path -LiteralPath $pfxFile)){Remove-Item -LiteralPath $pfxFile -Force}
+ foreach($storeName in $temporaryTrust){
+  $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
+  try{$store.Open('ReadWrite');foreach($entry in @($store.Certificates|Where-Object {(Pin $_) -ceq $pin})){$store.Remove($entry)}}finally{$store.Close()}
+ }
  foreach($c in $imported){Remove-Item -LiteralPath ("Cert:\CurrentUser\My\"+$c.Thumbprint) -DeleteKey -ErrorAction SilentlyContinue}
 }

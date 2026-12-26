@@ -22,8 +22,10 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD '.github/scripts/Publish-CloudRelease.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors.Count -gt 0) { $errors | Out-String | Write-Host; throw 'Release script syntax errors' }
+          foreach ($script in @('.github/scripts/Publish-CloudRelease.ps1','Setup-PrivateCloudSigning.ps1')) {
+            [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) { $errors | Out-String | Write-Host; throw 'Release script syntax errors' }
+          }
       - name: Build Windows app
         shell: powershell
         run: .\validate-build.ps1 -SkipDriver
@@ -96,6 +98,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BDM_RELEASE_PIN: ${{ vars.BDM_UPDATE_PUBLISHER_PIN }}
+          BDM_PRIVATE_SIGNING: ${{ vars.BDM_PRIVATE_SIGNING }}
           BDM_SIGNING_PFX_BASE64: ${{ secrets.BDM_SIGNING_PFX_BASE64 }}
           BDM_SIGNING_PFX_PASSWORD: ${{ secrets.BDM_SIGNING_PFX_PASSWORD }}
         run: .\.github\scripts\Publish-CloudRelease.ps1 -CandidateDir release-candidate
