@@ -79,6 +79,7 @@ jobs:
     needs: [mixer, transport]
     if: github.repository == 'Bendemen-Studios/BDM-PC-Control-Hub' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.BDM_CLOUD_RELEASES == 'true' && vars.BDM_UPDATE_PUBLISHER_PIN != ''
     runs-on: windows-latest
+    timeout-minutes: 10
     environment: release-signing
     permissions:
       contents: write

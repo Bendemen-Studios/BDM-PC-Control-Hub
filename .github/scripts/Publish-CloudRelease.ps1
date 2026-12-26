@@ -3,12 +3,12 @@
 param([Parameter(Mandatory)][string]$CandidateDir)
 $ErrorActionPreference='Stop'
 $repo='Bendemen-Studios/BDM-PC-Control-Hub'
-function Gh([string[]]$Arguments){
- $out=& gh @Arguments
+function Invoke-GitHubCli([string[]]$Arguments){
+ $out=& gh.exe @Arguments
  if($LASTEXITCODE -ne 0){throw "GitHub CLI failed: $($Arguments[0])"}
  return ($out -join "`n")
 }
-function Api([string]$Path){Gh @('api',$Path)|ConvertFrom-Json}
+function Api([string]$Path){Invoke-GitHubCli @('api',$Path)|ConvertFrom-Json}
 function Pin($cert){[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($cert.RawData))}
 function Assert-Main {
  if((Api "repos/$repo/branches/main").commit.sha -ne $sha){throw 'Main advanced; release this newer commit instead.'}
@@ -28,6 +28,7 @@ $sha=$env:GITHUB_SHA
 $pin=([string]$env:BDM_RELEASE_PIN).Trim().ToUpperInvariant()
 if($sha -notmatch '^[a-f0-9]{40}$' -or $pin -notmatch '^[A-F0-9]{64}$'){throw 'Invalid release metadata or missing public certificate pin.'}
 Assert-Main
+Write-Host "Validating candidate and release metadata."
 $setup=Get-Item -LiteralPath (Join-Path $CandidateDir 'BDM-PC-Control-Hub-Setup.exe')
 $manifest=Join-Path $CandidateDir 'release-manifest.json'
 if(@(Get-ChildItem -LiteralPath $CandidateDir -Force).Count -ne 2){throw 'Unexpected build artifact contents.'}
@@ -36,7 +37,7 @@ $version=([xml](Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'BdmAu
 if($version -notmatch '^1\.0\.0-rc\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(\.(0|[1-9]\d{0,3}))?$'){throw 'Unsupported RC version.'}
 $tag="v$version"
 if($m.Version -cne $version -or $m.File -cne $setup.Name -or $m.SourceCommit -cne $sha -or $m.PublisherSHA256 -cne $pin -or $m.Signature -cne 'NotSigned' -or $m.DriverIncluded -isnot [bool] -or $m.DriverIncluded -or $m.Bytes -ne $setup.Length -or $setup.Length -le 0 -or $setup.Length -gt 500000000 -or $m.SHA256 -ne (Get-FileHash -LiteralPath $setup.FullName).Hash -or ([string]$setup.VersionInfo.ProductVersion).Trim() -cne $version -or (Get-AuthenticodeSignature -LiteralPath $setup.FullName).Status -ne 'NotSigned'){throw 'Build artifact verification failed.'}
-$releases=Gh @('api','--paginate',"repos/$repo/releases?per_page=100",'--jq','.[] | [.tag_name,.draft] | @tsv')
+$releases=Invoke-GitHubCli @('api','--paginate',"repos/$repo/releases?per_page=100",'--jq','.[] | [.tag_name,.draft] | @tsv')
 foreach($line in ($releases -split "`n")){
  if(!$line){continue}
  $fields=$line.TrimEnd("`r") -split "`t"
@@ -49,6 +50,7 @@ foreach($line in ($releases -split "`n")){
 $tags=Api "repos/$repo/git/matching-refs/tags/$tag"
 if(@($tags|Where-Object {$_.ref -ceq "refs/tags/$tag"}).Count -gt 0){throw 'Tag already exists; refusing overwrite.'}
 if([string]::IsNullOrWhiteSpace($env:BDM_SIGNING_PFX_BASE64) -or [string]::IsNullOrWhiteSpace($env:BDM_SIGNING_PFX_PASSWORD)){throw 'Configure the code-signing certificate secrets in GitHub environment release-signing.'}
+Write-Host "Importing and checking the pinned signing certificate."
 $cert=$null;$pfxFile=$null;$imported=@();$temporaryTrust=@()
 try{
  # Never commit the PFX, expose it as an artifact, print it, or reuse the runner.
@@ -67,6 +69,7 @@ try{
   $eku=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })
   $ca=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] -and $_.CertificateAuthority })
   if($cert.Subject -cne $cert.Issuer -or $ca.Count -ne 0 -or $eku.Count -ne 1 -or $eku[0] -ne '1.3.6.1.5.5.7.3.3'){throw 'Private signing requires a pinned, self-issued non-CA code-signing-only certificate.'}
+  Write-Host "Establishing temporary trust on the isolated runner."
   $public=[Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
   foreach($storeName in @('Root','TrustedPublisher')){
    $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
@@ -80,6 +83,7 @@ try{
   }
  }
  Assert-Main
+ Write-Host "Signing and timestamping the installer."
  $signature=Set-AuthenticodeSignature -LiteralPath $setup.FullName -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
  Assert-Signature $setup.FullName
  if(!$signature.TimeStamperCertificate){throw 'Timestamp missing; refusing publication.'}
@@ -89,8 +93,9 @@ try{
  if($m.Bytes -gt 500000000){throw 'Signed installer too large.'}
  $m|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $manifest -Encoding utf8NoBOM
  Assert-Main
+ Write-Host "Signature and timestamp verified; uploading release assets."
  # Publish only a verified pair. A failed/interrupted draft is never exposed to the updater.
- Gh @('release','create',$tag,$setup.FullName,$manifest,'--repo',$repo,'--target',$sha,'--draft','--prerelease','--title',"BDM PC Control Hub $version",'--notes',$(if($env:BDM_PRIVATE_SIGNING -eq 'true'){"Private-test signing only. Install only on PCs that explicitly trust the pinned Bendemen test certificate. Tested main $sha."}else{"Signed and tested release from main $sha."}))|Out-Null
+ Invoke-GitHubCli @('release','create',$tag,$setup.FullName,$manifest,'--repo',$repo,'--target',$sha,'--draft','--prerelease','--title',"BDM PC Control Hub $version",'--notes',$(if($env:BDM_PRIVATE_SIGNING -eq 'true'){"Private-test signing only. Install only on PCs that explicitly trust the pinned Bendemen test certificate. Tested main $sha."}else{"Signed and tested release from main $sha."}))|Out-Null
  $drafts=@((Api "repos/$repo/releases?per_page=100")|Where-Object {$_.tag_name -ceq $tag -and $_.draft})
  if($drafts.Count -ne 1 -or @($drafts[0].assets).Count -ne 2){throw 'Draft release verification failed.'}
  $draft=Api "repos/$repo/releases/$($drafts[0].id)"
@@ -103,7 +108,7 @@ try{
   if($asset.digest -cne ('sha256:'+(Get-FileHash -LiteralPath $path).Hash.ToLowerInvariant())){throw 'Uploaded asset digest mismatch.'}
  }
  Assert-Main
- Gh @('release','edit',$tag,'--repo',$repo,'--draft=false')|Out-Null
+ Invoke-GitHubCli @('release','edit',$tag,'--repo',$repo,'--draft=false')|Out-Null
  Write-Host "Published $tag"
  if($env:GITHUB_STEP_SUMMARY){Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Signed update published: https://github.com/$repo/releases/tag/$tag"}
 }finally{
