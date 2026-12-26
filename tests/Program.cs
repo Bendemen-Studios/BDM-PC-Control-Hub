@@ -25,3 +25,16 @@ foreach(var badRule in new[]{new KeyValuePair<string,int>("*.exe",1),new KeyValu
  bool rejected=false;try{RouteRules.Validate(new[]{badRule});}catch(InvalidDataException){rejected=true;}Assert(rejected,"invalid route rejected");
 }
 Console.WriteLine("Routing policy tests passed");
+
+Assert(LightingColor.Static("#FFFFFF",100)=="FFFFFF","full white");
+Assert(LightingColor.Static("#FFFFFF",50)=="808080","neutral dim white");
+Assert(LightingColor.Static("#FFFFFF",0)=="000000","zero brightness");
+Assert(LightingColor.Chroma("FFFFFF")==0xFFFFFF,"Chroma white");
+Assert(LightingColor.Chroma("FF0000")==0x0000FF,"Chroma red order");
+Assert(LightingColor.Wled("FFFFFF",true).SequenceEqual(new[]{0,0,0,255}),"RGBW white emitter");
+Assert(LightingColor.Wled("FF0000",true).SequenceEqual(new[]{255,0,0,0}),"clear white when switching to red");
+Assert(LightingColor.Wled("FFFFFF",false).SequenceEqual(new[]{255,255,255}),"RGB white");
+using var rgbwInfo=JsonDocument.Parse("{\"leds\":{\"seglc\":[3]}}");
+using var rgbInfo=JsonDocument.Parse("{\"leds\":{\"seglc\":[1]}}");
+Assert(LightingColor.SupportsWhite(rgbwInfo.RootElement)&&!LightingColor.SupportsWhite(rgbInfo.RootElement),"segment capabilities");
+Console.WriteLine("Lighting color tests passed");

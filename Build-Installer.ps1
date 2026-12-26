@@ -39,8 +39,10 @@ try {
   $sig=Set-AuthenticodeSignature -FilePath $setup -Certificate $cert -HashAlgorithm SHA256
   if($sig.Status -ne 'Valid'){throw "Signature not trusted: $($sig.Status)"}
  }
- $version=([xml](Get-Content .\BdmAudioMixer.csproj -Raw)).Project.PropertyGroup.Version
- if ((Get-Item -LiteralPath $setup).VersionInfo.ProductVersion -ne $version) { throw 'Installer product version does not match project' }
+ $version=([xml](Get-Content .\BdmAudioMixer.csproj -Raw)).SelectSingleNode("/Project/PropertyGroup/Version").InnerText.Trim()
+ $actualVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($setup).ProductVersion
+ Write-Host "Installer product version: '$actualVersion'; expected: '$version'"
+ if ($actualVersion -ne $version) { throw 'Installer product version does not match project' }
  $hash=Get-FileHash -LiteralPath $setup -Algorithm SHA256
  $hash
  [pscustomobject]@{Version=$version;File=(Split-Path $setup -Leaf);SHA256=$hash.Hash;Bytes=(Get-Item -LiteralPath $setup).Length;Signature=(Get-AuthenticodeSignature -FilePath $setup).Status.ToString();DriverIncluded=$includeDriver;PublisherSHA256=$PublisherPin;SourceCommit=$SourceCommit} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $PSScriptRoot 'dist\release-manifest.json') -Encoding UTF8

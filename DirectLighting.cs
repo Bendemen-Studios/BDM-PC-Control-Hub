@@ -17,7 +17,7 @@ public partial class MainWindow {
   if(args.Length==1&&args[0]=="--list-devices")return listing;
   if(args.Length!=6||args[0]!="--device"||args[1]!="0"||args[2]!="--mode"||args[3]!="static"||args[4]!="--color"||!Regex.IsMatch(args[5],"^[0-9a-fA-F]{6}$"))throw new InvalidOperationException("Unsupported lighting command.");
   if(listing!=RgbDevices.Text.Trim()||address!=WledAddress.Text.Trim())throw new InvalidOperationException("Device identity changed; discover again.");
-  var hex=args[5];var rgb=new[]{Convert.ToInt32(hex[..2],16),Convert.ToInt32(hex.Substring(2,2),16),Convert.ToInt32(hex.Substring(4,2),16)};
-  using var body=new StringContent(JsonSerializer.Serialize(new{on=true,seg=new[]{new{id=0,fx=0,col=new[]{rgb}}}}),Encoding.UTF8,"application/json");using var result=await directLightingHttp.PostAsync(new Uri(uri,"json/state"),body);result.EnsureSuccessStatusCode();return listing;
+  var hex=args[5];var rgb=LightingColor.Wled(hex,LightingColor.SupportsWhite(root));
+  using var body=new StringContent(JsonSerializer.Serialize(new{on=true,seg=new[]{new{id=0,on=true,fx=0,col=new[]{rgb}}}}),Encoding.UTF8,"application/json");using var result=await directLightingHttp.PostAsync(new Uri(uri,"json/state"),body);result.EnsureSuccessStatusCode();return listing;
  }
 }

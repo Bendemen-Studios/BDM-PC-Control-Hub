@@ -7,7 +7,7 @@ public partial class MainWindow {
  bool liveRgbClosing;
  async void StartLiveRgb(object sender,RoutedEventArgs e)=>await RunLiveRgb(false);
  async Task RunLiveRgb(bool automatic){
-  if(rgbBusy||universalStop!=null)return;
+  if(rgbBusy||universalStop!=null||wledBusy)return;
   rgbBusy=true; RgbApply.IsEnabled=false; RgbDiscover.IsEnabled=false; RgbLiveStart.IsEnabled=false;
   try{
    if(RgbExclusive.IsChecked!=true)throw new InvalidOperationException("Confirm exclusive access to selected devices. Vendor applications may remain running.");
@@ -45,6 +45,7 @@ public partial class MainWindow {
  }
  void StopLiveRgb(object sender,RoutedEventArgs e){liveRgbStop?.Cancel();RgbExclusive.IsChecked=false;RgbStatus.Text="Stopping RGB; last color may remain.";}
  static string LiveColor(string hex,int effect,int brightness,int speed,double seconds,double reactive=0){
+  if(effect==0)return LightingColor.Static(hex,brightness);
   var n=uint.Parse(hex.AsSpan(1),NumberStyles.HexNumber,CultureInfo.InvariantCulture);double r=(n>>16)&255,g=(n>>8)&255,b=n&255;double gain=brightness/100.0;double t=seconds*speed/1000.0;
   if(effect==1){r=127.5*(1+Math.Cos(t*2*Math.PI));g=127.5*(1+Math.Cos((t-1.0/3)*2*Math.PI));b=127.5*(1+Math.Cos((t-2.0/3)*2*Math.PI));}
   if(effect==3)gain*=0.15+0.85*(1+Math.Sin(t*2*Math.PI))/2;

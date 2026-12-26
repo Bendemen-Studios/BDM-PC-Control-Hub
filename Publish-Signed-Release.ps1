@@ -15,7 +15,7 @@ $head=(& git rev-parse HEAD).Trim()
 $remote=(& git rev-parse origin/main).Trim()
 if($head -ne $remote){throw 'Checkout is not current GitHub main. Pull the latest source first.'}
 if(@(& git status --porcelain --untracked-files=normal).Count -gt 0){throw 'Uncommitted files found; use a clean checkout.'}
-$version=([xml](Get-Content .\BdmAudioMixer.csproj -Raw)).Project.PropertyGroup.Version
+$version=([xml](Get-Content .\BdmAudioMixer.csproj -Raw)).SelectSingleNode("/Project/PropertyGroup/Version").InnerText.Trim()
 $tag="v$version"
 if($version -notmatch '^\d+\.\d+\.\d+-rc\.\d+(\.\d+)?$'){throw 'This script publishes release candidates only.'}
 $existing=@(& git ls-remote --tags origin "refs/tags/$tag")

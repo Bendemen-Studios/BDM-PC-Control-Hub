@@ -250,3 +250,6 @@ See [RC23.0 release notes and signing workflow](docs/rc230.md). Source changes a
 
 ## RC23.1
 Automatic application routing and local GitHub release signing: [documentation](docs/rc231.md).
+
+## RC23.2
+White lighting correction: [documentation](docs/rc232.md).

@@ -26,7 +26,7 @@ public partial class MainWindow {
     var hex=LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile));
     if(w){await RunLightingCommand("--device","0","--mode","static","--color",hex);}
     stop.Token.ThrowIfCancellationRequested();
-    if(c){while(chromaBusy){await Task.Delay(50,stop.Token);}var session=chromaSession??throw new InvalidOperationException("Chroma session lost.");chromaBusy=true;try{int color=Convert.ToInt32(hex[..2],16)|(Convert.ToInt32(hex.Substring(2,2),16)<<8)|(Convert.ToInt32(hex.Substring(4,2),16)<<16);await ChromaRequest(HttpMethod.Put,new Uri(session,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});}finally{chromaBusy=false;}}
+    if(c){while(chromaBusy){await Task.Delay(50,stop.Token);}var session=chromaSession??throw new InvalidOperationException("Chroma session lost.");chromaBusy=true;try{int color=LightingColor.Chroma(hex);await ChromaRequest(HttpMethod.Put,new Uri(session,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});}finally{chromaBusy=false;}}
     SyncStatus.Text="Accepted: #"+hex+" | "+(w?"WLED ":"")+(c?"Chroma":"")+". Verify visually.";
     await Task.Delay(TimeSpan.FromSeconds(3),stop.Token);
    }

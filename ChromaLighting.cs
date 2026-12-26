@@ -18,12 +18,12 @@ public partial class MainWindow {
  async Task ReleaseChroma(){chromaHeartbeat.Stop();var session=chromaSession;chromaSession=null;if(session!=null)await ChromaRequest(HttpMethod.Delete,new Uri(session.AbsoluteUri.TrimEnd('/')));}
  async void ChromaTick(object? sender,EventArgs e){if(chromaBusy||chromaSession==null)return;chromaBusy=true;try{await ChromaRequest(HttpMethod.Put,new Uri(chromaSession,"heartbeat"));}catch(Exception ex){chromaHeartbeat.Stop();try{await ReleaseChroma();}catch{}ChromaStatus.Text="Session stopped: "+ex.Message;}finally{chromaBusy=false;}}
  async void ApplyChroma(object sender,RoutedEventArgs e){if(chromaBusy||universalStop!=null)return;chromaBusy=true;try{
-  var hex=RgbHex.Text.Trim();if(!System.Text.RegularExpressions.Regex.IsMatch(hex,"^#[0-9a-fA-F]{6}$"))throw new FormatException("Use #RRGGBB in Color preview.");
+  var profile=ReadLighting();var hex=LightingColor.Static(profile.Hex,profile.Brightness);
   if(MessageBox.Show("Apply the preview color to Chroma-compatible mice through the local Razer SDK? Existing lighting may be overridden until released.","Razer Chroma",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
   if(chromaSession==null){using var body=ChromaJson(new {title="BDM PC Control Hub",description="Mouse lighting",author=new {name="Bendemen",contact="info@bendemen.nl"},device_supported=new[]{"mouse"},category="application"});using var response=await chromaHttp.PostAsync("http://localhost:54235/razer/chromasdk",body);response.EnsureSuccessStatusCode();using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());chromaSession=ValidateChromaUri(doc.RootElement.GetProperty("uri").GetString());}
-  int color=Convert.ToInt32(hex.Substring(1,2),16)|(Convert.ToInt32(hex.Substring(3,2),16)<<8)|(Convert.ToInt32(hex.Substring(5,2),16)<<16);
+  int color=LightingColor.Chroma(hex);
   await ChromaRequest(HttpMethod.Put,new Uri(chromaSession,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});
-  chromaHeartbeat.Tick-=ChromaTick;chromaHeartbeat.Tick+=ChromaTick;chromaHeartbeat.Start();ChromaStatus.Text="SDK accepted static mouse color. Verify visually; Razer SDK required.";
+  chromaHeartbeat.Tick-=ChromaTick;chromaHeartbeat.Tick+=ChromaTick;chromaHeartbeat.Start();ChromaStatus.Text="SDK accepted #"+hex+" for the mouse. Verify visually; Razer SDK required.";
  }catch(Exception ex){try{await ReleaseChroma();}catch{}ChromaStatus.Text=ex.Message;}finally{chromaBusy=false;}}
  async void StopChroma(object sender,RoutedEventArgs e){if(chromaBusy||universalStop!=null)return;chromaBusy=true;try{await ReleaseChroma();ChromaStatus.Text="Session released.";}catch(Exception ex){ChromaStatus.Text="Release failed; SDK session should expire: "+ex.Message;}finally{chromaBusy=false;}}
  void CloseChroma(){chromaHeartbeat.Stop();var session=chromaSession;chromaSession=null;if(session!=null)_=Task.Run(async()=>{try{await ChromaRequest(HttpMethod.Delete,new Uri(session.AbsoluteUri.TrimEnd('/')));}catch{}});}
