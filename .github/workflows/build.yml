@@ -34,10 +34,25 @@ jobs:
         run: choco install innosetup --yes --no-progress
       - name: Build unsigned installer preview
         shell: powershell
-        run: .\Build-Installer.ps1 -UnsignedPreview
+        env:
+          BDM_RELEASE_PIN: ${{ vars.BDM_UPDATE_PUBLISHER_PIN }}
+        run: |
+          if ($env:GITHUB_REF -eq 'refs/heads/main' -and $env:GITHUB_EVENT_NAME -in @('push','workflow_dispatch') -and $env:BDM_RELEASE_PIN) {
+            .\Build-Installer.ps1 -UnsignedPreview -PublisherPin $env:BDM_RELEASE_PIN -SourceCommit $env:GITHUB_SHA
+          } else {
+            .\Build-Installer.ps1 -UnsignedPreview
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: BDM-unsigned-installer-preview
+          path: |
+            dist/BDM-PC-Control-Hub-Setup.exe
+            dist/release-manifest.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.BDM_UPDATE_PUBLISHER_PIN != ''
+        with:
+          name: BDM-release-candidate
           path: |
             dist/BDM-PC-Control-Hub-Setup.exe
             dist/release-manifest.json

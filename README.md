@@ -247,3 +247,6 @@ The app checks releases exclusively from [Bendemen-Studios/BDM-PC-Control-Hub](h
 ## RC23.0 — Automatic Update & Release Pipeline
 
 See [RC23.0 release notes and signing workflow](docs/rc230.md). Source changes are maintained on GitHub main. The Windows build workflow produces an unsigned preview artifact; only a verified signed release with its manifest is eligible for the updater. The Windows signing machine can publish with `Publish-Signed-Release.ps1`. No private key belongs in GitHub.
+
+## RC23.1
+Automatic application routing and local GitHub release signing: [documentation](docs/rc231.md).

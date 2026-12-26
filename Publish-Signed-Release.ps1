@@ -30,6 +30,6 @@ $s=Get-AuthenticodeSignature -LiteralPath $setup.FullName
 if($s.Status -ne 'Valid' -or !$s.SignerCertificate){throw 'Signature invalid'}
 $actual=[BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($s.SignerCertificate.RawData)).Replace('-','')
 if($actual -ne $pin -or $m.Version -ne $version -or $m.Signature -ne 'Valid' -or $m.File -ne $setup.Name -or $m.DriverIncluded -ne $false -or $m.Bytes -ne $setup.Length -or $m.SHA256 -ne (Get-FileHash $setup.FullName -Algorithm SHA256).Hash -or $setup.VersionInfo.ProductVersion -ne $version){throw 'Release verification failed'}
-& gh release create $tag $setup.FullName .\dist\release-manifest.json --repo $repo --target $head --title "BDM PC Control Hub $version" --prerelease --notes-file .\docs\rc230.md
+& gh release create $tag $setup.FullName .\dist\release-manifest.json --repo $repo --target $head --title "BDM PC Control Hub $version" --prerelease --notes "Verified signed release candidate $version. See source documentation."
 if($LASTEXITCODE -ne 0){throw 'Release creation failed. Check GitHub before retrying.'}
 Write-Host "Signed release published: https://github.com/$repo/releases/tag/$tag"

@@ -17,3 +17,11 @@ foreach(var bad in new[]{Manifest(driver:true),Manifest(signature:"NotSigned"),M
  using var d=JsonDocument.Parse(JsonSerializer.Serialize(bad));bool rejected=false;try{UpdatePolicy.ReadManifest(d.RootElement,"v1.0.0-rc.23.0");}catch(InvalidDataException){rejected=true;}Assert(rejected,"bad manifest rejected");
 }
 Console.WriteLine("Update policy tests passed");
+
+Assert(UpdatePolicy.ParseRelease("1.0.0-rc.22.9.2").CompareTo(UpdatePolicy.ParseRelease("1.0.0-rc.22.9.1"))>0,"patch order");
+Assert(RouteRules.Validate(new Dictionary<string,int>{{"Sonic.exe",1}})["sonic"]==1,"normalized exact match");
+Assert(!RouteRules.Defaults().ContainsKey("unknown"),"unknown apps untouched");
+foreach(var badRule in new[]{new KeyValuePair<string,int>("*.exe",1),new KeyValuePair<string,int>("game",6)}){
+ bool rejected=false;try{RouteRules.Validate(new[]{badRule});}catch(InvalidDataException){rejected=true;}Assert(rejected,"invalid route rejected");
+}
+Console.WriteLine("Routing policy tests passed");
