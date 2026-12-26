@@ -38,3 +38,13 @@ using var rgbwInfo=JsonDocument.Parse("{\"leds\":{\"seglc\":[3]}}");
 using var rgbInfo=JsonDocument.Parse("{\"leds\":{\"seglc\":[1]}}");
 Assert(LightingColor.SupportsWhite(rgbwInfo.RootElement)&&!LightingColor.SupportsWhite(rgbInfo.RootElement),"segment capabilities");
 Console.WriteLine("Lighting color tests passed");
+var inventory=DeviceInventory.Summarize(new[]{
+ new CompatibilityDevice("HID device","1532:0091","Razer","test","OK"),
+ new CompatibilityDevice("HID mouse","1532:0091","Razer","test","OK"),
+ new CompatibilityDevice("Keyboard","03F0:0591","HP","test","Error")
+});
+Assert(inventory.Length==2,"device models grouped");
+Assert(inventory.Single(x=>x.Id=="1532:0091").Entries==2,"interfaces retained");
+Assert(inventory.Single(x=>x.Id=="1532:0091").Name=="Razer Viper 8KHz","friendly model");
+Assert(!inventory.Single(x=>x.Id=="03F0:0591").Healthy,"non-OK status retained");
+Console.WriteLine("Device inventory tests passed");

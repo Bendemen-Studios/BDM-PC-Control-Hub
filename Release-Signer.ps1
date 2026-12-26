@@ -40,7 +40,7 @@ try{
  $version=[string]$m.Version
  if($version -notmatch '^1\.0\.0-rc\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})(\.(0|[1-9]\d{0,3}))?$'){throw 'Unsupported candidate version'}
  $tag="v$version"
- if($m.File -ne $setup.Name -or $m.SourceCommit -ne $sha -or $m.PublisherSHA256 -ne $pin -or $m.Signature -ne 'NotSigned' -or $m.DriverIncluded -isnot [bool] -or $m.DriverIncluded -ne $false -or $m.Bytes -ne $setup.Length -or $setup.Length -le 0 -or $setup.Length -gt 500000000 -or $m.SHA256 -ne (Get-FileHash -LiteralPath $setup.FullName).Hash -or $setup.VersionInfo.ProductVersion -ne $version -or (Get-AuthenticodeSignature -LiteralPath $setup.FullName).Status -ne 'NotSigned'){throw 'Candidate integrity or metadata mismatch'}
+ if($m.File -ne $setup.Name -or $m.SourceCommit -ne $sha -or $m.PublisherSHA256 -ne $pin -or $m.Signature -ne 'NotSigned' -or $m.DriverIncluded -isnot [bool] -or $m.DriverIncluded -ne $false -or $m.Bytes -ne $setup.Length -or $setup.Length -le 0 -or $setup.Length -gt 500000000 -or $m.SHA256 -ne (Get-FileHash -LiteralPath $setup.FullName).Hash -or ([string]$setup.VersionInfo.ProductVersion).Trim() -ne $version -or (Get-AuthenticodeSignature -LiteralPath $setup.FullName).Status -ne 'NotSigned'){throw 'Candidate integrity or metadata mismatch'}
  # Check existing release (including drafts) and tags; never overwrite. Fail closed on API errors.
  $releases=Gh @('api','--paginate',"repos/$repo/releases?per_page=100",'--jq',".[] | .tag_name")
  if(($releases -split "`n") -contains $tag){Log "Release or draft already exists: $tag";return}

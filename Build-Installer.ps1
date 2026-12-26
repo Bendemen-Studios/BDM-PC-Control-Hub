@@ -40,7 +40,7 @@ try {
   if($sig.Status -ne 'Valid'){throw "Signature not trusted: $($sig.Status)"}
  }
  $version=([xml](Get-Content .\BdmAudioMixer.csproj -Raw)).SelectSingleNode("/Project/PropertyGroup/Version").InnerText.Trim()
- $actualVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($setup).ProductVersion
+ $actualVersion=([string][Diagnostics.FileVersionInfo]::GetVersionInfo($setup).ProductVersion).Trim()
  Write-Host "Installer product version: '$actualVersion'; expected: '$version'"
  if ($actualVersion -ne $version) { throw 'Installer product version does not match project' }
  $hash=Get-FileHash -LiteralPath $setup -Algorithm SHA256

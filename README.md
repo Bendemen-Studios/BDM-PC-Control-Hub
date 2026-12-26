@@ -253,3 +253,6 @@ Automatic application routing and local GitHub release signing: [documentation](
 
 ## RC23.2
 White lighting correction: [documentation](docs/rc232.md).
+
+### RC23.3
+Compact device model cards, expandable diagnostics and shorter UI labels. See [release notes](docs/rc233.md).
