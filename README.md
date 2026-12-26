@@ -256,3 +256,6 @@ White lighting correction: [documentation](docs/rc232.md).
 
 ### RC23.3
 Compact device model cards, expandable diagnostics and shorter UI labels. See [release notes](docs/rc233.md).
+
+### RC23.4
+GitHub-hosted signed release workflow, gated by successful tests and configured signing credentials. See [cloud release setup](docs/rc234.md).

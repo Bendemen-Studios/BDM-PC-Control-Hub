@@ -17,6 +17,13 @@ jobs:
       - name: Test release policy
         shell: pwsh
         run: dotnet run --project tests/UpdatePolicyTests.csproj -c Release
+      - name: Validate cloud release script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD '.github/scripts/Publish-CloudRelease.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | Out-String | Write-Host; throw 'Release script syntax errors' }
       - name: Build Windows app
         shell: powershell
         run: .\validate-build.ps1 -SkipDriver
@@ -66,3 +73,29 @@ jobs:
           /tmp/bdm-test
           g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined driver/transport/stress.cpp -o /tmp/bdm-stress
           /tmp/bdm-stress
+  cloud-release:
+    needs: [mixer, transport]
+    if: github.repository == 'Bendemen-Studios/BDM-PC-Control-Hub' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.BDM_CLOUD_RELEASES == 'true' && vars.BDM_UPDATE_PUBLISHER_PIN != ''
+    runs-on: windows-latest
+    environment: release-signing
+    permissions:
+      contents: write
+    concurrency:
+      group: bdm-release-signing
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: BDM-release-candidate
+          path: release-candidate
+      - name: Sign, verify and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BDM_RELEASE_PIN: ${{ vars.BDM_UPDATE_PUBLISHER_PIN }}
+          BDM_SIGNING_PFX_BASE64: ${{ secrets.BDM_SIGNING_PFX_BASE64 }}
+          BDM_SIGNING_PFX_PASSWORD: ${{ secrets.BDM_SIGNING_PFX_PASSWORD }}
+        run: .\.github\scripts\Publish-CloudRelease.ps1 -CandidateDir release-candidate
