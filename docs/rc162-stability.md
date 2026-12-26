@@ -1,0 +1,4 @@
+# RC16.2 stability validation
+Run Build-BDM.cmd on the WDK build machine. Copy BDM-VM-Package to a checkpointed Hyper-V guest. In elevated PowerShell run Collect-Stability.cmd -Phase Baseline before installation, then Install-BDM-Test.cmd, then Collect-Stability.cmd -Phase Installed. Repeat with AfterReboot and AfterSleep (if supported), and AfterRemoval after uninstall. Exit 2 means endpoint check failed. Reports contain device identifiers and system event messages; review before sharing. No dumps are copied.
+
+Manually test each channel at low volume, simultaneous playback, all advertised formats, repeated stream start/stop, mute, output switching and uninstall. Record failures and actual formats. Endpoint presence is not proof of streaming or HVCI compatibility. No production installation or signing is enabled. No kernel changes in this release.

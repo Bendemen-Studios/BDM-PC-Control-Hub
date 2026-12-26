@@ -1,0 +1,19 @@
+using Bdm;
+using System.Text.Json;
+static void Assert(bool condition,string test){if(!condition)throw new Exception(test);}
+static object Release(string tag,bool draft=false,bool pre=true,bool assets=true,string? url=null)=>new {tag_name=tag,draft,prerelease=pre,body="notes",assets=assets?new[]{new{name=UpdatePolicy.Installer,browser_download_url=url??UpdatePolicy.Repository+"/download/"+tag+"/"+UpdatePolicy.Installer},new{name=UpdatePolicy.Manifest,browser_download_url=UpdatePolicy.Repository+"/download/"+tag+"/"+UpdatePolicy.Manifest}}:Array.Empty<object>()};
+Assert(UpdatePolicy.ParseRelease("v1.0.0-rc.23.0").CompareTo(UpdatePolicy.ParseRelease("1.0.0-rc.22.9.1"))>0,"RC order");
+Assert(UpdatePolicy.ParseRelease("1.0.0").CompareTo(UpdatePolicy.ParseRelease("1.0.0-rc.500"))>0,"stable order");
+using var releases=JsonDocument.Parse(JsonSerializer.Serialize(new[]{Release("v1.0.0-rc.23.0"),Release("v1.0.0-rc.99.0",draft:true),Release("v1.0.0-rc.98.0",assets:false),Release("v1.0.0-rc.97.0",url:"https://example.com/installer.exe"),Release("v1.0.0"),Release("v1.0.1-dev.1")}));
+Assert(UpdatePolicy.Select(releases.RootElement,"1.0.0-rc.22.9.1",1)?.Tag=="v1.0.0","beta selection");
+Assert(UpdatePolicy.Select(releases.RootElement,"1.0.0-rc.22.9.1",0)==null,"stable rejects prerelease flag");
+Assert(UpdatePolicy.Select(releases.RootElement,"1.0.0-rc.22.9.1",2)?.Tag=="v1.0.1-dev.1","development channel");
+Assert(UpdatePolicy.Select(releases.RootElement,"1.1.0",2)==null,"no downgrade");
+string hash=new string('A',64);
+object Manifest(string version="1.0.0-rc.23.0",bool driver=false,string signature="Valid",long bytes=100,string? digest=null)=>new {Version=version,File=UpdatePolicy.Installer,SHA256=digest??hash,Bytes=bytes,Signature=signature,DriverIncluded=driver};
+using var good=JsonDocument.Parse(JsonSerializer.Serialize(Manifest()));
+Assert(UpdatePolicy.ReadManifest(good.RootElement,"v1.0.0-rc.23.0").Bytes==100,"manifest accepted");
+foreach(var bad in new[]{Manifest(driver:true),Manifest(signature:"NotSigned"),Manifest(version:"1.0.0-rc.22.9.1"),Manifest(bytes:0),Manifest(bytes:500_000_001),Manifest(digest:"bad")}){
+ using var d=JsonDocument.Parse(JsonSerializer.Serialize(bad));bool rejected=false;try{UpdatePolicy.ReadManifest(d.RootElement,"v1.0.0-rc.23.0");}catch(InvalidDataException){rejected=true;}Assert(rejected,"bad manifest rejected");
+}
+Console.WriteLine("Update policy tests passed");

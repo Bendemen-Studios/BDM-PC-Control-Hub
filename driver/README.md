@@ -1,0 +1,3 @@
+# RC8 experimental endpoint prototype
+WIL vendored from supplied archive commit 8bab4b25e77415ee737d2f3cd547c989c73bd920. Upstream submodule revision compatibility is unverified. Original licenses retained.
+Six distinct render miniport pairs use the existing HDMI PCM stereo topology and separate WaveRT interface names. INF declares each interface. Existing sample capture and auxiliary sideband code remain; not a production driver. Native 5.1/7.1 PCM, 192 kHz guarantees, endpoint friendly names and simultaneous loopback remain unverified. Do not install on daily-use Windows. Build using build-driver.ps1 with matching WDK/SDK and Visual Studio. No binary/signature included. No boot security changes. Test in disposable Windows VM first.

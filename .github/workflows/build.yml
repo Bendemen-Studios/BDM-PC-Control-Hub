@@ -1,0 +1,53 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mixer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test release policy
+        shell: pwsh
+        run: dotnet run --project tests/UpdatePolicyTests.csproj -c Release
+      - name: Build Windows app
+        shell: powershell
+        run: .\validate-build.ps1 -SkipDriver
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mixer-validation
+          path: validation-results/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BDM-PC-Control-Hub-win-x64
+          path: publish/
+      - name: Install Inno Setup
+        shell: powershell
+        run: choco install innosetup --yes --no-progress
+      - name: Build unsigned installer preview
+        shell: powershell
+        run: .\Build-Installer.ps1 -UnsignedPreview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BDM-unsigned-installer-preview
+          path: |
+            dist/BDM-PC-Control-Hub-Setup.exe
+            dist/release-manifest.json
+          if-no-files-found: error
+  transport:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined driver/transport/test.cpp -o /tmp/bdm-test
+          /tmp/bdm-test
+          g++ -std=c++17 -Wall -Wextra -fsanitize=address,undefined driver/transport/stress.cpp -o /tmp/bdm-stress
+          /tmp/bdm-stress

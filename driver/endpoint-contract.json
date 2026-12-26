@@ -1,0 +1,455 @@
+{
+  "transport": "WASAPI shared render loopback",
+  "channels": [
+    {
+      "name": "BDM Gaming",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2,
+        6,
+        8
+      ],
+      "targetSampleRates": [
+        48000,
+        96000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 32
+        }
+      ]
+    },
+    {
+      "name": "BDM Retro Gaming",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2
+      ],
+      "targetSampleRates": [
+        48000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        }
+      ]
+    },
+    {
+      "name": "BDM Media",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2,
+        6,
+        8
+      ],
+      "targetSampleRates": [
+        44100,
+        48000,
+        96000,
+        192000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 44100,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 44100,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 44100,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 6,
+          "sampleRate": 192000,
+          "bits": 16
+        },
+        {
+          "channels": 6,
+          "sampleRate": 192000,
+          "bits": 24
+        },
+        {
+          "channels": 6,
+          "sampleRate": 192000,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 44100,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 44100,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 44100,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 8,
+          "sampleRate": 192000,
+          "bits": 16
+        },
+        {
+          "channels": 8,
+          "sampleRate": 192000,
+          "bits": 24
+        },
+        {
+          "channels": 8,
+          "sampleRate": 192000,
+          "bits": 32
+        }
+      ]
+    },
+    {
+      "name": "BDM Chat",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2
+      ],
+      "targetSampleRates": [
+        48000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 32
+        }
+      ]
+    },
+    {
+      "name": "BDM Aux",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2
+      ],
+      "targetSampleRates": [
+        48000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 32
+        }
+      ]
+    },
+    {
+      "name": "BDM Music",
+      "prototypeChannels": 2,
+      "targetChannels": [
+        2
+      ],
+      "targetSampleRates": [
+        44100,
+        48000,
+        96000,
+        192000
+      ],
+      "experimentalAdvertisedFormats": [
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 44100,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 48000,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 96000,
+          "bits": 32
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 16
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 24
+        },
+        {
+          "channels": 2,
+          "sampleRate": 192000,
+          "bits": 32
+        }
+      ]
+    }
+  ],
+  "initialSampleRate": 48000,
+  "targetStatus": "experimental PCM format tables; not compiled or verified on Windows"
+}

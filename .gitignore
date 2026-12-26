@@ -1,0 +1,43 @@
+# .NET / Visual Studio
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+# Generated releases and local VM packages
+/dist/
+/publish/
+/installer-publish/
+/BDM-VM-Package/
+/validation-results/
+/TestResults/
+# Logs and traffic captures
+*.log
+*.dmp
+*.pcap
+*.pcapng
+# NEVER commit private signing keys or secret material
+*.pfx
+*.p12
+*.p8
+*.pem
+*.key
+.env
+.env.*
+
+# WDK and build leftovers (never stage generated drivers)
+**/x64/Debug/
+**/x64/Release/
+**/ARM64/Debug/
+**/ARM64/Release/
+*.bak
+*.pdb
+*.obj
+*.tlog
+*.pvk
+*.snk
+*.p7b
+*.cer
+update-publisher.sha256
+/BDM-Publish/
+/release-readiness.json
