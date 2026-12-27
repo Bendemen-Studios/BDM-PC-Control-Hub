@@ -1,17 +1,18 @@
 param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference='Stop'
-# Fixed official portable release; independent checksum recorded by Chocolatey.
+# Fixed upstream release, official GitHub asset digest cross-checked with Chocolatey.
 $version='1.1'
 $asset='OpenRGB_1.1_Windows_64_8e16de2.zip'
-$url="https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/$asset"
+$url="https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/$asset"
 $sha='63291726C6FC84EB479EF2EE752E97E1187F6CE9C49FD27EEE40DED588A8172A'
-$sourceUrl='https://codeberg.org/OpenRGB/OpenRGB/archive/release_1.1.zip'
+$sourceUrl='https://github.com/CalcProgrammer1/OpenRGB/archive/8e16de27858cf2be6af54a33ce003df74cb9fd3e.zip'
 $cache=Join-Path $PSScriptRoot '.dependencies\openrgb'
 New-Item -ItemType Directory -Force $cache | Out-Null
 $zip=Join-Path $cache $asset
 $source=Join-Path $cache 'OpenRGB-1.1-source.zip'
 if(!(Test-Path -LiteralPath $zip)){
- Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$zip.partial" -TimeoutSec 120
+ try{Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile "$zip.partial" -TimeoutSec 120}
+ catch{Invoke-WebRequest -UseBasicParsing -Uri "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/$asset" -OutFile "$zip.partial" -TimeoutSec 120}
  if((Get-FileHash -LiteralPath "$zip.partial" -Algorithm SHA256).Hash -cne $sha){Remove-Item -LiteralPath "$zip.partial" -Force;throw 'OpenRGB archive digest mismatch.'}
  Move-Item -LiteralPath "$zip.partial" -Destination $zip
 }
