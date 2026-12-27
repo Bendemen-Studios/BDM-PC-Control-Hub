@@ -272,3 +272,6 @@ Optional HidHide integration: automatically selected when the existing official 
 
 ### RC23.8
 Experimental PS5, PS4, Xbox Series, Xbox 360 and Switch Pro output via HIDMaestro USB/IP; existing ViGEmBus paths retained. See [RC23.8](docs/rc238.md).
+
+### RC23.9
+HIDMaestro primary with same-persona ViGEmBus startup fallback for Xbox 360/PS4. Explicit SDL Steam/Stadia input drivers and identification. See [RC23.9](docs/rc239.md).

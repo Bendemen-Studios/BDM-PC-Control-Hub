@@ -49,7 +49,13 @@ internal static class ControllerNative
     [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr SDL_GameControllerPath(IntPtr pad);
     internal static string? PathFor(IntPtr pad)=>Marshal.PtrToStringUTF8(SDL_GameControllerPath(pad));
-    internal static string Name(int index)=>Marshal.PtrToStringUTF8(SDL_GameControllerNameForIndex(index))??"Controller";
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern ushort SDL_JoystickGetDeviceVendor(int index);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern ushort SDL_JoystickGetDeviceProduct(int index);
+    internal static string Name(int index)=>ControllerOutputPolicy.InputName(
+        SDL_JoystickGetDeviceVendor(index),SDL_JoystickGetDeviceProduct(index),
+        Marshal.PtrToStringUTF8(SDL_GameControllerNameForIndex(index))??"Controller");
     internal static string Error()=>Marshal.PtrToStringUTF8(SDL_GetError())??"Controller unavailable";
     internal static int Instance(IntPtr pad)=>SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad));
     [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
@@ -59,6 +65,8 @@ internal static class ControllerNative
     internal static void Init()
     {
         SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS","1");
+        SDL_SetHint("SDL_JOYSTICK_HIDAPI_STEAM","1");
+        SDL_SetHint("SDL_JOYSTICK_HIDAPI_STADIA","1");
         SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS4_RUMBLE","1");
         SDL_SetHint("SDL_JOYSTICK_HIDAPI_PS5_RUMBLE","1");
         if(SDL_InitSubSystem(Flags)!=0)throw new InvalidOperationException(Error());

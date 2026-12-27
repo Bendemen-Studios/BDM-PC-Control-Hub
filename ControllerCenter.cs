@@ -101,18 +101,37 @@ public partial class MainWindow
         if(ControllerOutput.SelectedIndex<=0){StopEmulation();ControllerStatus.Text="Native input";return;}
         if(virtualController!=null){ControllerStatus.Text="Stop emulation before changing output.";return;}
         int target=ControllerOutput.SelectedIndex;
-        bool maestro=target>=3;
+        int maestroTarget=ControllerOutputPolicy.MaestroTarget(target);
+        bool auto=ControllerOutputPolicy.HasFallback(target);
+        bool maestro=maestroTarget>0;
+        bool admin=ControllerMaestro.IsAdministrator;
         bool hide=ControllerHidePhysical.IsChecked==true;
-        if(maestro&&!ControllerMaestro.IsAdministrator){ControllerStatus.Text="HIDMaestro needs administrator rights. Restart BDM as administrator.";return;}
-        string prompt=maestro
-            ?"Start experimental HIDMaestro USB/IP output? The SDK may install or update its signed USB/IP host driver. No test signing or custom certificate is enabled."
+        if(maestro&&!admin&&!auto){ControllerStatus.Text="HIDMaestro needs administrator rights. Restart BDM as administrator.";return;}
+        string prompt=maestro&&admin
+            ?"Start experimental HIDMaestro USB/IP output? The SDK may install or update its signed USB/IP host driver."
             :"Start virtual controller? ViGEmBus must already be installed.";
+        if(auto&&admin)prompt+="\nIf HIDMaestro cannot start, try the same output through ViGEmBus.";
         prompt+=hide?"\nHide only the selected physical controller using HidHide?":"\nDuplicate input may occur without HidHide.";
         if(MessageBox.Show(prompt,"Controller emulation",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         try
         {
             if(hide&&new ControllerHidHide(HidHideJournal).Pending)throw new InvalidOperationException("Recover the previous BDM hide session first.");
-            virtualController=maestro?new ControllerMaestro(target):new ControllerVirtual(target==2);
+            string backend;
+            if(maestro&&admin)
+            {
+                try{virtualController=new ControllerMaestro(maestroTarget);backend="HIDMaestro";}
+                catch(Exception ex) when(auto)
+                {
+                    // Constructor failure releases the SDK session before starting the equivalent fallback.
+                    try{virtualController=new ControllerVirtual(target==2);backend="ViGEmBus fallback";}
+                    catch(Exception fallback){throw new InvalidOperationException("HIDMaestro: "+ex.Message+"; ViGEmBus: "+fallback.Message,fallback);}
+                }
+            }
+            else
+            {
+                virtualController=new ControllerVirtual(ControllerOutputPolicy.IsPs4(target));
+                backend=auto?"ViGEmBus fallback":"ViGEmBus";
+            }
             if(hide)
             {
                 var helper=new ControllerHidHide(HidHideJournal);
@@ -120,7 +139,7 @@ public partial class MainWindow
                 controllerHidHide=helper;
                 ControllerHideStatus.Text=helper.Hide(ControllerNative.PathFor(physicalController));
             }
-            ControllerStatus.Text=maestro?ControllerMaestro.Name(target)+" · experimental output active":target==2?"DualShock 4 output active":"Xbox 360 output active";
+            ControllerStatus.Text=ControllerOutputPolicy.Name(target)+" · "+backend;
         }
         catch(Exception ex){StopEmulation();ControllerStatus.Text="Virtual controller unavailable: "+ex.Message;}
     }

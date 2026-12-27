@@ -77,3 +77,11 @@ Assert(MaestroInput.Hat(new ControllerFrame((1u<<11)|(1u<<12),0,0,0,0,0,0))==0,"
 Assert(MaestroInput.Buttons(new ControllerFrame(0x7ff,0,0,0,0,0,0))==0x7ff,"Maestro all standard buttons");
 Assert(MaestroInput.Buttons(new ControllerFrame(1u<<5,0,0,0,0,0,0))==1024,"Maestro Guide");
 Console.WriteLine("HIDMaestro mapping tests passed");
+
+Assert(ControllerOutputPolicy.HasFallback(1)&&ControllerOutputPolicy.HasFallback(2),"equivalent fallback available");
+Assert(!ControllerOutputPolicy.HasFallback(3)&&!ControllerOutputPolicy.HasFallback(4)&&!ControllerOutputPolicy.HasFallback(5),"no silent persona downgrade");
+Assert(ControllerOutputPolicy.MaestroTarget(1)==7&&ControllerOutputPolicy.MaestroTarget(2)==6,"automatic primary persona");
+Assert(ControllerOutputPolicy.MaestroTarget(6)==0&&ControllerOutputPolicy.IsPs4(6),"manual ViGEm DS4");
+Assert(ControllerOutputPolicy.InputName(0x18d1,0x9400,"HID")=="Google Stadia Controller","Stadia VID/PID");
+Assert(ControllerOutputPolicy.InputName(0x28de,0x1102,"Steam Controller")=="Steam Controller","Steam model preserved");
+Console.WriteLine("Controller backend policy tests passed");
