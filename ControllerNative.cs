@@ -46,6 +46,9 @@ internal static class ControllerNative
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr SDL_GetError();
     [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
     [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern int SDL_JoystickInstanceID(IntPtr joystick);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.ApplicationDirectory)]
+    [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)] static extern IntPtr SDL_GameControllerPath(IntPtr pad);
+    internal static string? PathFor(IntPtr pad)=>Marshal.PtrToStringUTF8(SDL_GameControllerPath(pad));
     internal static string Name(int index)=>Marshal.PtrToStringUTF8(SDL_GameControllerNameForIndex(index))??"Controller";
     internal static string Error()=>Marshal.PtrToStringUTF8(SDL_GetError())??"Controller unavailable";
     internal static int Instance(IntPtr pad)=>SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad));

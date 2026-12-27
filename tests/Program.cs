@@ -60,3 +60,12 @@ Assert(pad.WithProfile(10,true).LX==0&&pad.WithProfile(10,true).Down(1)&&!pad.Wi
 Assert(ControllerFrame.Invert(short.MinValue)==short.MaxValue,"axis inversion saturation");
 Assert(ControllerFrame.Axis(short.MinValue,10)==-32768,"axis saturation");
 Console.WriteLine("Controller mapping tests passed");
+var instance=HidHidePolicy.InstanceFromPath(@"\\?\HID#VID_054C&PID_0CE6#7&123&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}");
+Assert(instance==@"HID\VID_054C&PID_0CE6\7&123&0&0000","exact HID instance path");
+Assert(HidHidePolicy.InstanceFromPath("Xbox") is null&&HidHidePolicy.InstanceFromPath(@"\\?\USB#VID_054C#foo#{4d1e55b2-f16f-11cf-88cb-001111000030}") is null,"no approximate or USB parent match");
+Assert(HidHidePolicy.ValidInstance(instance!)&&!HidHidePolicy.ValidInstance("HID\\*"),"recovery instance validity");
+string gamingJson=JsonSerializer.Serialize(new[]{new{devices=new[]{new{present=true,deviceInstancePath=instance}}}});
+Assert(HidHidePolicy.PresentGaming(gamingJson,instance!)&&!HidHidePolicy.PresentGaming(gamingJson,instance+"X"),"exact gaming inventory match");
+Assert(HidHidePolicy.List("--dev-hide \""+instance+"\"\r\n","--dev-hide").Single()==instance,"CLI list parse");
+Assert(!HidHidePolicy.CanEnable(false,1)&&HidHidePolicy.CanEnable(false,0)&&HidHidePolicy.CanEnable(true,1),"preserve existing disabled cloak");
+Console.WriteLine("HidHide policy tests passed");

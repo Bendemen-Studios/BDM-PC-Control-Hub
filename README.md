@@ -265,3 +265,7 @@ Optional free private cloud signing and one-time owner setup. See [documentation
 
 ### RC23.6
 Controller Center preview, optional Xbox 360 / DualShock 4 emulation and noninteractive cloud signing fix. See [RC23.6](docs/rc236.md).
+
+
+### RC23.7
+Optional HidHide integration: automatically selected when the existing official CLI is detected; exact verified physical gaming device only. Session restore and crash recovery. See [RC23.7](docs/rc237.md).

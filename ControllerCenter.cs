@@ -14,6 +14,26 @@ public partial class MainWindow
     ControllerVirtual? virtualController;
     DispatcherTimer? controllerTimer;
     int controllerTicks;
+    ControllerHidHide? controllerHidHide;
+    string HidHideJournal=>Path.Combine(Path.GetDirectoryName(settings)!,"controller-hidhide-session.json");
+    void InitializeControllerHidHide()
+    {
+        bool installed=ControllerHidHide.FindCli()!=null;
+        ControllerHidePhysical.IsChecked=installed;
+        ControllerHideStatus.Text=File.Exists(HidHideJournal)?"HidHide · recovery pending":installed?"HidHide detected · auto-hide selected":"HidHide not installed · optional";
+    }
+    void DetectHidHide(object sender,RoutedEventArgs e)
+    {
+        try{var h=new ControllerHidHide(HidHideJournal);ControllerHideStatus.Text=h.Pending?"HidHide · recovery pending":h.Status();}
+        catch(Exception ex){ControllerHideStatus.Text=ex.Message;}
+    }
+    void RecoverHidHide(object sender,RoutedEventArgs e)
+    {
+        if(virtualController!=null){ControllerHideStatus.Text="Stop emulation first.";return;}
+        try{new ControllerHidHide(HidHideJournal).Restore();ControllerHideStatus.Text="BDM hide session restored. Reconnect if needed.";}
+        catch(Exception ex){ControllerHideStatus.Text="Restore failed · "+ex.Message;}
+    }
+
     Dictionary<string,ControllerProfile> controllerProfiles=new(StringComparer.OrdinalIgnoreCase);
     ControllerProfile? manualControllerProfile;
     string? activeControllerProfile;
@@ -78,18 +98,35 @@ public partial class MainWindow
     void StartControllerEmulation(object sender,RoutedEventArgs e)
     {
         if(physicalController==IntPtr.Zero){ControllerStatus.Text="Connect a physical controller first.";return;}
-        if(ControllerOutput.SelectedIndex==0){StopEmulation();ControllerStatus.Text="Native input";return;}
+        if(ControllerOutput.SelectedIndex<=0){StopEmulation();ControllerStatus.Text="Native input";return;}
         if(ControllerOutput.SelectedIndex==3){ControllerStatus.Text="DualSense output requires a separate validated PS5 driver.";return;}
         if(virtualController!=null){ControllerStatus.Text="Stop emulation before changing output.";return;}
-        if(MessageBox.Show("Start virtual controller? ViGEmBus must already be installed. Disable duplicate input in the game or Steam Input; BDM does not hide devices.","Controller emulation",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        bool hide=ControllerHidePhysical.IsChecked==true;
+        if(MessageBox.Show(hide?"Start virtual controller and hide the selected physical controller? HidHide and ViGEmBus must already be installed. A game or controller reconnect may be needed.":"Start virtual controller? ViGEmBus must already be installed. Duplicate input may occur without HidHide.","Controller emulation",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         try
         {
             virtualController=new ControllerVirtual(ControllerOutput.SelectedIndex==2);
+            if(hide)
+            {
+                var helper=new ControllerHidHide(HidHideJournal);
+                if(helper.Pending)throw new InvalidOperationException("Recover the previous BDM hide session first.");
+                controllerHidHide=helper;
+                ControllerHideStatus.Text=helper.Hide(ControllerNative.PathFor(physicalController));
+            }
             ControllerStatus.Text=ControllerOutput.SelectedIndex==2?"DualShock 4 output active":"Xbox 360 output active";
         }
         catch(Exception ex){StopEmulation();ControllerStatus.Text="Virtual controller unavailable: "+ex.Message;}
     }
-    void StopEmulation(){try{virtualController?.Dispose();}catch{}virtualController=null;}
+    void StopEmulation()
+    {
+        try{virtualController?.Dispose();}catch{}virtualController=null;
+        if(controllerHidHide!=null)
+        {
+            try{controllerHidHide.Restore();ControllerHideStatus.Text="BDM hide session restored.";}
+            catch(Exception ex){ControllerHideStatus.Text="Restore failed · use Recover: "+ex.Message;}
+            finally{controllerHidHide=null;}
+        }
+    }
     void StopControllerEmulation(object sender,RoutedEventArgs e){StopEmulation();ControllerStatus.Text="Emulation stopped.";}
     void DisconnectController(object sender,RoutedEventArgs e){CloseControllerSession();ControllerStatus.Text="Disconnected";}
     void CloseControllerSession()
