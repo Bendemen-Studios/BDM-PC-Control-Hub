@@ -36,6 +36,16 @@ The self-contained Windows x64 installer includes the normal application runtime
 - Compatible devices and their required Windows drivers. Feature availability depends on model, firmware, Windows permissions and other running software.
 - Internet access for downloading updates. Local audio, device management and RGB features do not require a cloud account.
 
+## Upgrade from BDM Audio Mixer
+
+The standard new installation is `C:\Program Files\Bendemen\BDM PC Control Hub\BDM PC Control Hub.exe`. The installer retains its original application ID for upgrades, creates new shortcuts, and retires the old executable at the standard legacy location by renaming it to a backup. Close the old application (including its tray icon) before updating. Old program files are retained as a fallback; custom legacy paths may need manual cleanup.
+
+On first launch the hub copies missing settings, audio and game profiles, routing rules and lighting canvas data from the old local application data folder into `%LOCALAPPDATA%/BDM PC Control Hub`. Existing hub settings win; originals remain untouched. Downloaded update caches are excluded. Existing enabled standard administrator startup tasks are retargeted on launch; a legacy registry-only startup entry requires enabling startup again. The backup tool supports both folder names.
+
+### Administrator startup
+
+On the first normal launch from the standard Program Files installation, the hub offers to create a per-user Windows Task Scheduler task. Choose Yes once to start with administrator rights at sign-in without another UAC prompt. Declining is remembered. The **Start with Windows as administrator** checkbox can enable or remove the task later. UAC stays enabled; launching manually may still require approval. Existing enabled standard tasks are carried forward during the rename.
+
 ## RGB lighting
 
 ### Universal RGB — no separate OpenRGB installation
@@ -43,13 +53,23 @@ The self-contained Windows x64 installer includes the normal application runtime
 BDM includes a separate, unmodified OpenRGB 1.1 portable backend and communicates with it via the public SDK. The BDM interface controls it; no separate OpenRGB window or SDK setup is necessary. It uses a session-specific loopback connection, not a LAN server.
 
 1. Open **Lighting** and set your color, brightness, effect and speed.
-2. In **Universal RGB · Bundled OpenRGB engine**, choose **Scan universal devices** and confirm hardware detection.
+2. In **RGB Device Manager · Bundled OpenRGB engine**, choose **Scan / refresh devices** and confirm hardware detection.
 3. Select a detected device with direct-mode support. Ctrl+click to select multiple devices.
 4. Choose **All LEDs** to synchronize them, or select a single device and target a **Single zone** or **Single LED** with the displayed zero-based index.
-5. Click **Apply live lighting** and confirm. Change the shared lighting settings while it runs.
+5. Click **Apply live lighting** and confirm. Change shared lighting settings while it runs for devices without a saved override.
 6. Click **Stop** to release the backend. The last lighting mode or color may remain; restore it using your device's normal controls if necessary.
 
 Supported effects include static color, rainbow, wave, breathing, audio-reactive lighting and Bendemen's black-and-white Sakura pattern. Wave and Sakura use the device's reported LED order; a preview is not proof of physical lighting.
+
+### Individual device profiles
+
+- With the detector running and live lighting stopped, select one direct-mode device, set its color, effect, brightness, speed and audio settings using the shared controls, then click **Save selected profile**.
+- Repeat for other devices. **Load selected profile** copies settings into the editor; **Remove saved profile** removes an override. Neither action writes to hardware.
+- On subsequent scans, saved profiles are matched automatically against unique stable device identities. Choose **Select saved devices**, leave **Use saved device profiles when applying lighting** checked, then confirm **Apply live lighting**. Different devices can display different effects simultaneously. Uncheck the option to apply shared settings to all selected devices.
+- The auto-refresh option queries the backend's exposed device list every five seconds while idle after your confirmed scan. Hardware that is not hot-plug detected by OpenRGB may require stopping and rescanning. During streaming, detected device-list changes stop the session instead of silently retargeting writes.
+- The compatibility and diagnostics box distinguishes direct-mode devices, detection-only devices, profile matches and SDK acknowledgements. An acknowledgement is not proof that the LEDs visibly changed.
+
+Profiles are local to the Windows user in `%LOCALAPPDATA%/BDM PC Control Hub/rgb-device-profiles.json`. A changed device location or LED geometry, or missing/ambiguous identity, can prevent matching. In that case use shared lighting or save a new device profile when identity is unique. Profiles are restored after detection, not automatically written to hardware on Windows startup, resume or reconnection. The individual profile manager applies to the bundled OpenRGB backend; other lighting backends retain their existing controls.
 
 ### Other lighting backends
 

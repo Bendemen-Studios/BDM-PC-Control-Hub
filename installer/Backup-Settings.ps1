@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([ValidateSet('Backup','Restore')][string]$Mode='Backup',[string]$BackupPath)
 $ErrorActionPreference='Stop'
-if (Get-Process BdmAudioMixer -ErrorAction SilentlyContinue) { throw 'Close BDM PC Control Hub first.' }
+if (Get-Process -Name BdmAudioMixer,"BDM PC Control Hub" -ErrorAction SilentlyContinue) { throw 'Close BDM PC Control Hub first.' }
 $roots=@('BDM Audio Mixer','BDM PC Control Hub')
 if ($Mode -eq 'Backup') {
  if (!$BackupPath) { $BackupPath=Join-Path ([Environment]::GetFolderPath('MyDocuments')) ('BDM Backups\'+[guid]::NewGuid().ToString()) }
