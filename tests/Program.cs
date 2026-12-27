@@ -154,3 +154,25 @@ Assert(hyperXFrame[2][29]==0x81&&hyperXFrame[2][30]==0&&hyperXFrame[2][31]==0&&h
 Assert(hyperXFrame[^1][53]==0x81&&hyperXFrame[^1][54]==107&&hyperXFrame[^1].Skip(57).All(x=>x==0),"HyperX final LED and padding");
 Assert(HyperXRgbPackets.Frame(_=>(0,0,0)).Skip(1).All(p=>p.Where((_,i)=>i==0||(i-1)%4!=0).All(b=>b==0)),"HyperX black frame");
 Console.WriteLine("HyperX native RGB protocol tests passed");
+
+var orPayload=OpenRgbProtocol.Colors(2,i=>i==0?"#FF0000":"#00FF80");
+Assert(orPayload.SequenceEqual(new byte[]{14,0,0,0,2,0,255,0,0,0,0,255,128,0}),"OpenRGB LED packet data");
+var orZone=OpenRgbProtocol.Colors(1,_=>"#0000FF",3);
+Assert(orZone.SequenceEqual(new byte[]{14,0,0,0,3,0,0,0,1,0,0,0,255,0}),"OpenRGB zone data");
+Assert(OpenRgbProtocol.Single(4,"#FFFFFF").SequenceEqual(new byte[]{4,0,0,0,255,255,255,0}),"OpenRGB single LED");
+using(var wire=new MemoryStream(OpenRgbProtocol.Packet(99,1050,orPayload))){
+ var reply=OpenRgbProtocol.Read(wire);Assert(reply.Device==99&&reply.Command==1050&&reply.Payload.SequenceEqual(orPayload),"OpenRGB framing");
+}
+Assert(OpenRgbProtocol.Ids(new byte[]{2,0,0,0,4,0,0,0,9,0,0,0}).SequenceEqual(new uint[]{4,9}),"OpenRGB stable IDs");
+using(var fixture=new MemoryStream()){
+ using var writer=new BinaryWriter(fixture,System.Text.Encoding.UTF8,true);
+ void Str(string value){var b=System.Text.Encoding.UTF8.GetBytes(value+"\0");writer.Write((ushort)b.Length);writer.Write(b);}
+ writer.Write(0u);writer.Write(1u);Str("Test device");Str("BDM");Str("Description");Str("1");Str("Serial");Str("USB");writer.Write((ushort)1);writer.Write(0u);
+ Str("Direct");writer.Write(new byte[44]);writer.Write((ushort)0);
+ writer.Write((ushort)1);Str("Zone");writer.Write(0u);writer.Write(1u);writer.Write(1u);writer.Write(1u);writer.Write((ushort)0);writer.Write((ushort)0);writer.Write(0u);writer.Write(0u);writer.Write((ushort)0);Str("");
+ writer.Write((ushort)1);Str("LED");writer.Write((ushort)1);writer.Write(0u);writer.Write((ushort)0);writer.Write(0u);Str("");writer.Write(0u);
+ writer.Flush();var data=fixture.ToArray();System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data,(uint)data.Length);
+ var d=OpenRgbProtocol.Describe(99,data);Assert(d.Direct&&d.Leds==1&&d.Zones.Single().Count==1&&d.Name=="Test device","OpenRGB v6 device description");
+ bool failed=false;try{OpenRgbProtocol.Describe(99,data[..^1]);}catch(InvalidDataException){failed=true;}Assert(failed,"OpenRGB truncated data rejected");
+}
+Console.WriteLine("OpenRGB SDK protocol tests passed");
