@@ -294,3 +294,5 @@ Animated desktop wallpaper, direct Sakura lighting and GPU/case automatic coolin
 Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device white/off: [release notes](docs/rc244.md).
 
 - [RC24.5 — LCD media and RGB apply](docs/rc245.md)
+
+- [RC24.6 — Native RGB and lighting controls](docs/rc246.md)

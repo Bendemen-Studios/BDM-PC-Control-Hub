@@ -51,7 +51,7 @@ public partial class MainWindow {
     var clock=Stopwatch.StartNew();var initialVendors=VendorProcesses().ToHashSet(StringComparer.OrdinalIgnoreCase);
     while(!stop.IsCancellationRequested&&!hardwareClosed){
      if(VendorProcesses().Any(v=>!initialVendors.Contains(v)))throw new InvalidOperationException("New competing RGB software.");
-     var profile=ReadLighting();double reactive=ReactiveLevel(profile),time=clock.Elapsed.TotalSeconds;
+     LightingProfile profile;try{profile=ReadLighting();}catch(FormatException){NollieStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(200,stop.Token);continue;}double reactive=ReactiveLevel(profile),time=clock.Elapsed.TotalSeconds;
      var handle=stream!;
      await Task.Run(()=>{
       (byte R,byte G,byte B) Color(int ch,int l){

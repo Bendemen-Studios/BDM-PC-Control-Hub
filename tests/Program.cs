@@ -134,3 +134,12 @@ Assert(CoolingPolicy.MatchesAutoScope("auto-gpu",true)&&!CoolingPolicy.MatchesAu
 Assert(CoolingPolicy.MatchesAutoScope("auto-case",false)&&!CoolingPolicy.MatchesAutoScope("auto-case",true),"case-only scope");
 Assert(!CoolingPolicy.MatchesAutoScope("unknown",true),"unknown scope rejected");
 Assert(CoolingPolicy.SmoothDuty(70,100)==97&&CoolingPolicy.SmoothDuty(100,70)==100&&CoolingPolicy.SmoothDuty(80,81)==80,"gradual fan slowdown and immediate thermal response");
+
+var viperWhite=ViperRgbPackets.StaticLogo("#FFFFFF",100);
+Assert(viperWhite.Length==91&&viperWhite[2]==0x1f&&viperWhite[6]==9&&viperWhite[7]==0x0f&&viperWhite[8]==2&&viperWhite[9]==1&&viperWhite[10]==4&&viperWhite[11]==1&&viperWhite[14]==1&&viperWhite[15]==255&&viperWhite[16]==255&&viperWhite[17]==255,"Viper RGB static white packet");
+var viperRed=ViperRgbPackets.StaticLogo("#FF0000",50);
+Assert(viperRed[15]==128&&viperRed[16]==0&&viperRed[17]==0,"Viper native brightness and RGB order");
+byte viperCrc=0;for(int i=3;i<=88;i++)viperCrc^=viperWhite[i];
+Assert(viperWhite[89]==viperCrc&&!ViperRgbPackets.Accepted(viperWhite),"Viper command not mistaken for acknowledgement");
+viperWhite[1]=2;Assert(ViperRgbPackets.Accepted(viperWhite),"Viper valid ACK");
+viperWhite[15]=0;Assert(!ViperRgbPackets.Accepted(viperWhite),"Viper corruption rejected");
