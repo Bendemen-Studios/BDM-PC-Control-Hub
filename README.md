@@ -275,3 +275,6 @@ Experimental PS5, PS4, Xbox Series, Xbox 360 and Switch Pro output via HIDMaestr
 
 ### RC23.9
 HIDMaestro primary with same-persona ViGEmBus startup fallback for Xbox 360/PS4. Explicit SDL Steam/Stadia input drivers and identification. See [RC23.9](docs/rc239.md).
+
+### RC24.0
+Cooling hardware scan, temporary case-fan boost and opt-in administrator launch. See [RC24.0](docs/rc240.md).

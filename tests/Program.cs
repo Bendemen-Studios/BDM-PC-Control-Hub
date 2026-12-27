@@ -85,3 +85,14 @@ Assert(ControllerOutputPolicy.MaestroTarget(6)==0&&ControllerOutputPolicy.IsPs4(
 Assert(ControllerOutputPolicy.InputName(0x18d1,0x9400,"HID")=="Google Stadia Controller","Stadia VID/PID");
 Assert(ControllerOutputPolicy.InputName(0x28de,0x1102,"Steam Controller")=="Steam Controller","Steam model preserved");
 Console.WriteLine("Controller backend policy tests passed");
+
+Assert(CoolingPolicy.CaseHeader("System Fan #1"),"system fan accepted");
+Assert(CoolingPolicy.CaseHeader("Chassis Fan 2"),"chassis fan accepted");
+foreach(var label in new[]{"CPU Fan #1","Pump Fan #1","GPU Fan #1","Fan #1","System Fan #1 Pump"})
+ Assert(!CoolingPolicy.CanBoost(label,1000,45,0,100,false),"unsafe header excluded");
+Assert(CoolingPolicy.CanBoost("System Fan #1",1200,45,0,100,false),"safe boost eligibility");
+Assert(!CoolingPolicy.CanBoost("System Fan #1",0,45,0,100,false),"stopped fan excluded");
+Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,null,0,100,false),"missing PWM excluded");
+Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,45,0,90,false),"no 100% excluded");
+Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,45,0,100,true),"software mode excluded");
+Console.WriteLine("Cooling policy tests passed");

@@ -1,0 +1,6 @@
+LibreHardwareMonitorLib 0.9.6
+Copyright LibreHardwareMonitor and Contributors; portions Michael Möller and Contributors.
+Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/
+Corresponding upstream source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/v0.9.6
+Unmodified NuGet library: https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6
+PawnIO is a separately installed hardware access driver; BDM does not install it or change Windows security settings.
