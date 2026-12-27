@@ -195,3 +195,20 @@ try{
  File.WriteAllText(managedPath,"{\"Version\":99,\"Profiles\":{}}");rejected=false;try{RgbDeviceProfileStore.Load(managedPath);}catch(InvalidDataException){rejected=true;}Assert(rejected,"Unknown schema rejected");
 }finally{Directory.Delete(Path.GetDirectoryName(managedPath)!,true);}
 Console.WriteLine("RGB device manager persistence and identity tests passed");
+
+var migrationRoot=Path.Combine(Path.GetTempPath(),"bdm-migrate-"+Guid.NewGuid().ToString("N"));
+try{
+ var oldRoot=Path.Combine(migrationRoot,SettingsMigration.OldName);var newRoot=Path.Combine(migrationRoot,SettingsMigration.NewName);
+ Directory.CreateDirectory(Path.Combine(oldRoot,"games"));Directory.CreateDirectory(Path.Combine(oldRoot,"Updates"));Directory.CreateDirectory(newRoot);
+ File.WriteAllText(Path.Combine(oldRoot,"native-settings.json"),"legacy");
+ File.WriteAllText(Path.Combine(oldRoot,"games","game.json"),"old game");
+ File.WriteAllText(Path.Combine(oldRoot,"Updates","cached.exe"),"ignored");
+ File.WriteAllText(Path.Combine(newRoot,"native-settings.json"),"new");
+ SettingsMigration.Transfer(migrationRoot);
+ Assert(File.ReadAllText(Path.Combine(newRoot,"native-settings.json"))=="new","Migration keeps current settings");
+ Assert(File.ReadAllText(Path.Combine(newRoot,"games","game.json"))=="old game"&&File.Exists(Path.Combine(oldRoot,"games","game.json")),"Migration copies profile and retains original");
+ Assert(!Directory.Exists(Path.Combine(newRoot,"Updates")),"Migration skips update cache");
+ File.Delete(Path.Combine(newRoot,"games","game.json"));SettingsMigration.Transfer(migrationRoot);
+ Assert(!File.Exists(Path.Combine(newRoot,"games","game.json")),"Completed migration does not resurrect deleted settings");
+}finally{Directory.Delete(migrationRoot,true);}
+Console.WriteLine("Legacy settings migration tests passed");

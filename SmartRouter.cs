@@ -4,7 +4,7 @@ using System.Text.Json;
 using NAudio.CoreAudioApi;
 namespace Bdm;
 sealed class SmartRouter {
- readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM Audio Mixer");
+ readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM PC Control Hub");
  CancellationTokenSource? cancel;Task? worker;
  string RulesPath=>Path.Combine(folder,"native-routing.json");
  public Dictionary<string,int> LoadRules(){

@@ -5,4 +5,4 @@ dotnet publish .\BdmAudioMixer.csproj -c Release -r win-x64 --self-contained tru
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 & .\Fetch-ControllerRuntime.ps1 -Destination .\publish
 & .\Fetch-OpenRgb.ps1 -Destination .\publish
-Write-Host 'Start publish\BdmAudioMixer.exe'
+Write-Host 'Start publish\BDM PC Control Hub.exe'

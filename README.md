@@ -36,6 +36,12 @@ The self-contained Windows x64 installer includes the normal application runtime
 - Compatible devices and their required Windows drivers. Feature availability depends on model, firmware, Windows permissions and other running software.
 - Internet access for downloading updates. Local audio, device management and RGB features do not require a cloud account.
 
+## Upgrade from BDM Audio Mixer
+
+The standard new installation is `C:\Program Files\Bendemen\BDM PC Control Hub\BDM PC Control Hub.exe`. The installer retains its original application ID for upgrades, creates new shortcuts, and retires the old executable at the standard legacy location by renaming it to a backup. Close the old application (including its tray icon) before updating. Old program files are retained as a fallback; custom legacy paths may need manual cleanup.
+
+On first launch the hub copies missing settings, audio and game profiles, routing rules and lighting canvas data from the old local application data folder into `%LOCALAPPDATA%/BDM PC Control Hub`. Existing hub settings win; originals remain untouched. Downloaded update caches are excluded. Existing enabled standard administrator startup tasks are retargeted on launch; a legacy registry-only startup entry requires enabling startup again. The backup tool supports both folder names.
+
 ## RGB lighting
 
 ### Universal RGB — no separate OpenRGB installation

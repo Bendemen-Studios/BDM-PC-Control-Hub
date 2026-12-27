@@ -21,7 +21,12 @@ public partial class MainWindow {
   menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{explicitExit=true;Close();}));
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowMixer);
   try{
-   dynamic folder=StartupFolder();try{var task=folder.GetTask(StartupTaskName());Startup.IsChecked=task.Enabled;}catch{Startup.IsChecked=false;}
+   dynamic folder=StartupFolder();try{var task=folder.GetTask(StartupTaskName());Startup.IsChecked=task.Enabled;
+    string old=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM Audio Mixer","BdmAudioMixer.exe");
+    string current=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM PC Control Hub","BDM PC Control Hub.exe");
+    if(Startup.IsChecked==true&&string.Equals(Environment.ProcessPath,current,StringComparison.OrdinalIgnoreCase)&&task.Definition.Actions.Count==1&&string.Equals((string)task.Definition.Actions.Item(1).Path,old,StringComparison.OrdinalIgnoreCase))
+     Dispatcher.BeginInvoke(new Action(()=>StartupChanged(this,new RoutedEventArgs())));
+   }catch{Startup.IsChecked=false;}
    using var key=Registry.CurrentUser.OpenSubKey(RunKey);if(key?.GetValue("BDMAudioMixer")!=null&&Startup.IsChecked!=true)Startup.ToolTip="Legacy startup cannot elevate. Enable this option again to create an administrator task.";
   }catch{Startup.IsChecked=false;}
   PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){StopClick(this,new RoutedEventArgs());e.Handled=true;}};
@@ -39,7 +44,7 @@ public partial class MainWindow {
    dynamic folder=StartupFolder();string name=StartupTaskName();
    if(Startup.IsChecked==true){
     string exe=Environment.ProcessPath??throw new InvalidOperationException("Executable unavailable.");
-    string expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM Audio Mixer","BdmAudioMixer.exe");
+    string expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM PC Control Hub","BDM PC Control Hub.exe");
     if(!string.Equals(Path.GetFullPath(exe),expected,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Administrator startup requires the standard Program Files installation.");
     if((File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Redirected executable not supported.");
     for(var d=new DirectoryInfo(Path.GetDirectoryName(exe)!);d!=null;d=d.Parent)if((d.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Redirected install path not supported.");

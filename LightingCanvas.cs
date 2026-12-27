@@ -12,7 +12,7 @@ public partial class MainWindow {
  readonly Dictionary<string,Border> canvasCards=new();
  readonly DispatcherTimer canvasTimer=new(){Interval=TimeSpan.FromMilliseconds(100)};
  readonly Stopwatch canvasClock=Stopwatch.StartNew();
- string CanvasFile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM Audio Mixer","lighting-canvas.json");
+ string CanvasFile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM PC Control Hub","lighting-canvas.json");
  record CanvasPosition(string Name,double X,double Y);
  void OpenLightingCanvas(object sender,RoutedEventArgs e){EnsureCanvas();CanvasStatus.Text="Preview active. Cards are layout placeholders, not proof of connected hardware.";}
  void EnsureCanvas(){if(canvasCards.Count!=0)return;for(int i=0;i<canvasNames.Length;i++){
