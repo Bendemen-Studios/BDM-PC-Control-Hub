@@ -288,3 +288,7 @@ Native Thermaltake and Lian Li USB fan adapters, Sakura monochrome RGB, LCD dete
 ## RC24.3
 
 Animated desktop wallpaper, direct Sakura lighting and GPU/case automatic cooling: [release notes](docs/rc243.md).
+
+## RC24.4
+
+Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device white/off: [release notes](docs/rc244.md).

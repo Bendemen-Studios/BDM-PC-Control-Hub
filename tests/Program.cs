@@ -128,3 +128,9 @@ Assert(!CoolingPolicy.CanGpuBoost("GPU Fan",0,45,0,100,false),"GPU zero RPM excl
 Assert(!CoolingPolicy.CanGpuBoost("GPU Fan",1200,45,0,100,true),"GPU external mode excluded");
 var autoCurve=CoolingPolicy.ParseCurve(CoolingPolicy.AutoCurve);
 Assert(CoolingPolicy.LiveDuty(autoCurve,50,45)==70&&CoolingPolicy.LiveDuty(autoCurve,60,45)==80&&CoolingPolicy.LiveDuty(autoCurve,75,45)==100,"automatic cooling curve");
+
+Assert(CoolingPolicy.MatchesAutoScope("auto",true)&&CoolingPolicy.MatchesAutoScope("auto",false),"all auto scope");
+Assert(CoolingPolicy.MatchesAutoScope("auto-gpu",true)&&!CoolingPolicy.MatchesAutoScope("auto-gpu",false),"GPU-only scope");
+Assert(CoolingPolicy.MatchesAutoScope("auto-case",false)&&!CoolingPolicy.MatchesAutoScope("auto-case",true),"case-only scope");
+Assert(!CoolingPolicy.MatchesAutoScope("unknown",true),"unknown scope rejected");
+Assert(CoolingPolicy.SmoothDuty(70,100)==97&&CoolingPolicy.SmoothDuty(100,70)==100&&CoolingPolicy.SmoothDuty(80,81)==80,"gradual fan slowdown and immediate thermal response");

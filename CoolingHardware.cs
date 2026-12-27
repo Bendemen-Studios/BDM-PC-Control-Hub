@@ -6,7 +6,7 @@ namespace Bdm;
 internal sealed class CoolingHardware : IDisposable {
  internal sealed record Header(IHardware Hardware,ISensor Rpm,ISensor Pwm) {
   internal bool Gpu=>Hardware.HardwareType.ToString().StartsWith("Gpu",StringComparison.Ordinal);
-  internal string Label => $"{Hardware.Name} / {Pwm.Name}";
+  internal string Label => $"{(Gpu?"GPU":"Case")} · {Hardware.Name} / {Pwm.Name}";
   public override string ToString()=>Label;
  }
  readonly Mutex ownership=new(false,@"Global\Bendemen.BDM.CoolingHardware");
@@ -67,9 +67,9 @@ internal sealed class CoolingHardware : IDisposable {
   return Headers.Contains(h)&&(h.Gpu?CoolingPolicy.CanGpuBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode!=ControlMode.Default):CoolingPolicy.CanBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode==ControlMode.Software));
  }
  internal void StartCurve(Header h){Refresh();if(HasActive||!Eligible(h))throw new InvalidOperationException("Fan not eligible; missing RPM/PWM or automatic mode.");curveActive.Add(h,h.Pwm.Value!.Value);}
- internal void StartAuto(){
+ internal void StartAuto(string scope){
   Refresh();if(HasActive)throw new InvalidOperationException("Restore first.");
-  foreach(var h in Headers.Where(Eligible))curveActive.Add(h,h.Pwm.Value!.Value);
+  foreach(var h in Headers.Where(h=>CoolingPolicy.MatchesAutoScope(scope,h.Gpu)&&Eligible(h)))curveActive.Add(h,h.Pwm.Value!.Value);
   if(curveActive.Count==0)throw new InvalidOperationException("No eligible running case/GPU fans.");
  }
  float MaxTemp(IHardware root){var temps=Descendants(root).SelectMany(x=>x.Sensors).Where(s=>s.SensorType==SensorType.Temperature&&s.Value is >0 and <150).Select(s=>s.Value!.Value).Where(float.IsFinite).ToArray();if(temps.Length==0)throw new InvalidOperationException("Temperature missing: "+root.Name);return temps.Max();}
@@ -84,7 +84,9 @@ internal sealed class CoolingHardware : IDisposable {
    if(!h.Gpu&&cpu.Length==0)throw new InvalidOperationException("CPU sensor unavailable.");
    float t=h.Gpu?MaxTemp(h.Hardware):cpu.Concat(gpu).Max(MaxTemp);var c=h.Pwm.Control!;
    if(lastDuty.ContainsKey(h)&&c.ControlMode!=ControlMode.Software)throw new InvalidOperationException("Fan control ownership changed: "+h.Label);
-   values.Add((h,CoolingPolicy.LiveDuty(points,t,pair.Value,c.MinSoftwareValue),t,rpm));
+   var duty=CoolingPolicy.LiveDuty(points,t,pair.Value,c.MinSoftwareValue);
+   if(lastDuty.TryGetValue(h,out float prior))duty=CoolingPolicy.SmoothDuty(duty,prior);
+   values.Add((h,duty,t,rpm));
   }
   foreach(var v in values){
    var c=v.H.Pwm.Control!;
