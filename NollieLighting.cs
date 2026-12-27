@@ -56,7 +56,7 @@ public partial class MainWindow {
      await Task.Run(()=>{
       (byte R,byte G,byte B) Color(int ch,int l){
        double phase=profile.Effect==2?l/(double)Math.Max(1,counts[ch])*1000/Math.Max(1,profile.Speed):0;
-       var rgb=LightingColor.Rgb(LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,time+phase,reactive));
+       var rgb=LightingColor.Rgb(profile.Effect==6?SakuraPattern.Hex(l,counts[ch],time+ch*0.37,profile.Speed,Math.Min(50,profile.Brightness)):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,time+phase,reactive));
        return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);
       }
       var reports=chosen.Channels>=16?NolliePackets.Gen2(chosen.Channels,counts,chosen.Device.VendorID==0x16D5,Color):NolliePackets.Gen1(chosen.Channels,chosen.Capacity,counts,Color);

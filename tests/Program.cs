@@ -109,3 +109,14 @@ var g2Reports=NolliePackets.Gen2(16,g2,false,(ch,led)=>(255,255,255)).ToArray();
 Assert(g2Reports.Length==2&&g2Reports[0][1]==0x40&&g2Reports[0][2]==19&&g2Reports[1][2]==28&&g2Reports[1][4]==2&&g2Reports[1][5]==255,"Nollie16 grouped remap and latch");
 var n2Reports=NolliePackets.Gen2(16,g2,true,(ch,led)=>(255,255,255)).ToArray();
 Assert(n2Reports.Length==2&&n2Reports[0][1]==3&&n2Reports[1][1]==12&&n2Reports[1][2]==1,"Nollie16 NOS2 remap and marker");
+
+var sakura=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100)).ToArray();
+Assert(sakura.All(x=>x[..2]==x[2..4]&&x[..2]==x[4..])&&sakura.Contains("000000")&&sakura.Any(x=>x!="000000"),"Sakura monochrome petals and black background");
+Assert(SakuraPattern.Hex(0,1,0,25,0)=="000000"&&!sakura.SequenceEqual(Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,3,25,100))),"Sakura motion and brightness");
+var tt=VendorFanPackets.TtRgb(1,1,_=>(255,128,64));
+Assert(tt.Length==65&&tt[4]==0x18&&tt[5]==128&&tt[6]==255&&tt[7]==64,"Thermaltake GRB packet");
+var sample=VendorFanPackets.Packet(65,0,0x33,0x51,1,0,45,0xdc,0x05);
+Assert(VendorFanPackets.TtStatus(sample,1)==(1500,45),"Thermaltake RPM little endian");
+Assert(VendorFanPackets.LiMode(0xa102,4,true)[3]==0x88&&VendorFanPackets.LiSpeed(4)[3]==100,"UNI restore sync and full duty");
+Assert(VendorFanPackets.LiRpm(VendorFanPackets.Packet(65,0xe0,0x05,0xdc),0xa102,1)==1500,"UNI RPM big endian");
+Console.WriteLine("Sakura and vendor protocol tests passed");

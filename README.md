@@ -281,3 +281,6 @@ Cooling hardware scan, temporary case-fan boost and opt-in administrator launch.
 
 ### RC24.1
 Mandatory elevation, live case-fan curves, direct Nollie USB lighting and Windows display LCD dashboard. See [RC24.1](docs/rc241.md). No OpenRGB dependency.
+
+## RC24.2
+Native Thermaltake and Lian Li USB fan adapters, Sakura monochrome RGB, LCD detection and JPEG export. See [RC24.2](docs/rc242.md) for model and safety limits.
