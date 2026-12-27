@@ -8,7 +8,7 @@ try {
   exit $child.ExitCode
  }
  $manifest = Get-Content -LiteralPath "$PSScriptRoot\build-manifest.json" -Raw | ConvertFrom-Json
- if ($manifest.Version -ne '1.0.0-rc.24.2' -or $manifest.SigningMode -ne 'Test' -or $manifest.CertificateSubject -ne 'CN=WDKTestCert Bendemen BDM Audio Driver Test') { throw 'Unsupported test build manifest.' }
+ if ($manifest.Version -ne '1.0.0-rc.24.3' -or $manifest.SigningMode -ne 'Test' -or $manifest.CertificateSubject -ne 'CN=WDKTestCert Bendemen BDM Audio Driver Test') { throw 'Unsupported test build manifest.' }
  $pkg = Join-Path $PSScriptRoot 'package'
  if ((Get-FileHash (Join-Path $pkg 'TabletAudioSample.sys')).Hash -ne $manifest.DriverSHA256 -or (Get-FileHash (Join-Path $pkg 'sysvad.cat')).Hash -ne $manifest.CatalogSHA256) { throw 'Package hash mismatch.' }
  Write-Host "Experimental VM installer; driver build $($manifest.Version). Certificate: $($manifest.Thumbprint)"

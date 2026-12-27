@@ -28,7 +28,7 @@ try {
  Copy-Item -LiteralPath "$PSScriptRoot\driver\collect-stability.ps1","$PSScriptRoot\driver\endpoint-identity.ps1" -Destination (Join-Path $out 'driver')
  Copy-Item -LiteralPath "$PSScriptRoot\Collect-Stability.cmd" -Destination $out
  Copy-Item -LiteralPath "$PSScriptRoot\publish" -Destination $out -Recurse
- [pscustomobject]@{Version='1.0.0-rc.24.2';SigningMode='Test';CertificateSubject=$cert.Subject;CertificateExpires=$cert.NotAfter.ToString('o');Thumbprint=$cert.Thumbprint;DriverSHA256=(Get-FileHash (Join-Path $pkg 'TabletAudioSample.sys')).Hash;CatalogSHA256=(Get-FileHash (Join-Path $pkg 'sysvad.cat')).Hash} | ConvertTo-Json | Set-Content (Join-Path $out 'build-manifest.json') -Encoding UTF8
+ [pscustomobject]@{Version='1.0.0-rc.24.3';SigningMode='Test';CertificateSubject=$cert.Subject;CertificateExpires=$cert.NotAfter.ToString('o');Thumbprint=$cert.Thumbprint;DriverSHA256=(Get-FileHash (Join-Path $pkg 'TabletAudioSample.sys')).Hash;CatalogSHA256=(Get-FileHash (Join-Path $pkg 'sysvad.cat')).Hash} | ConvertTo-Json | Set-Content (Join-Path $out 'build-manifest.json') -Encoding UTF8
  Write-Host "Copy $out to the disposable VM. Certificate thumbprint: $($cert.Thumbprint)"
  exit 0
 } catch { Write-Host $_ -ForegroundColor Red; exit 1 }

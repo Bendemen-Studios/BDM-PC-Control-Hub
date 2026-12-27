@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Threading;
 namespace Bdm;
 internal static class CoolingWorker {
- static bool CompetingFanControl(){foreach(var p in Process.GetProcesses()){using(p){try{if(new[]{"signalrgb","fancontrol","fan control","msicenter","icue","fanxpert"}.Any(n=>p.ProcessName.Contains(n,StringComparison.OrdinalIgnoreCase)))return true;}catch{}}}return false;}
+ static bool CompetingFanControl(){foreach(var p in Process.GetProcesses()){using(p){try{if(new[]{"signalrgb","fancontrol","fan control","msicenter","icue","fanxpert","afterburner","precisionx","gpu tweak","gputweak","firestorm","adrenalin","ttrgb","lconnect"}.Any(n=>p.ProcessName.Contains(n,StringComparison.OrdinalIgnoreCase)))return true;}catch{}}}return false;}
  internal static bool TryRun(string[] args,out int code) {
   code=1;if(args.Length==0||args[0]!="--cooling-live")return false;
   if(args.Length!=3||!AdminLaunch.Elevated)return true;
@@ -17,9 +17,9 @@ internal static class CoolingWorker {
   try {
    var curve=CoolingPolicy.ParseCurve(args[2]);
    hw=new CoolingHardware();hw.Open();
-   var h=hw.Headers.SingleOrDefault(x=>x.Pwm.Identifier.ToString()==args[1])??throw new InvalidOperationException("Header not found.");
+   var h=args[1]=="auto"?null:(hw.Headers.SingleOrDefault(x=>x.Pwm.Identifier.ToString()==args[1])??throw new InvalidOperationException("Header not found."));
    if(Volatile.Read(ref stop)!=0||Stopwatch.GetElapsedTime(Interlocked.Read(ref heartbeat)).TotalSeconds>=6)throw new InvalidOperationException("Parent unavailable.");
-   hw.StartCurve(h);
+   if(args[1]=="auto")hw.StartAuto();else hw.StartCurve(h!);
    while(Volatile.Read(ref stop)==0&&Stopwatch.GetElapsedTime(Interlocked.Read(ref heartbeat)).TotalSeconds<6){
     if(CompetingFanControl())throw new InvalidOperationException("Competing fan control detected.");
     var status=hw.ApplyCurve(curve);output.WriteLine(status);Thread.Sleep(1000);
@@ -27,10 +27,10 @@ internal static class CoolingWorker {
    code=0;
   }catch(Exception ex){try{output.WriteLine("ERROR: "+ex.Message);}catch{}}
   finally {
-   bool changed=hw?.Active!=null;
+   bool changed=hw?.HasActive==true;
    try{hw?.Dispose();}
    catch{code=2;}
-   try{if(code==2)output.WriteLine("RESTORE FAILED: reboot and check BIOS.");else if(changed)output.WriteLine("STOPPED: BIOS automatic requested.");else if(code==0)output.WriteLine("STOPPED.");}catch{}
+   try{if(code==2)output.WriteLine("RESTORE FAILED: reboot and check hardware control.");else if(changed)output.WriteLine("STOPPED: hardware automatic requested.");else if(code==0)output.WriteLine("STOPPED.");}catch{}
   }
   return true;
  }
@@ -38,12 +38,15 @@ internal static class CoolingWorker {
 public partial class MainWindow {
  Process? fanWorker;
  readonly DispatcherTimer fanHeartbeat=new(){Interval=TimeSpan.FromSeconds(1.5)};
- async void StartCoolingCurve(object sender,RoutedEventArgs e){
-  if(fanWorker!=null||fanHardware is not { } hw||CoolingHeaders.SelectedItem is not CoolingHardware.Header h||hw.Active!=null){CoolingHardwareStatus.Text="Scan and select an idle case fan.";return;}
+ async void StartCoolingCurve(object sender,RoutedEventArgs e)=>await StartFanMode(false);
+ async void StartAutoCooling(object sender,RoutedEventArgs e)=>await StartFanMode(true);
+ async void StartFixedCooling(object sender,RoutedEventArgs e)=>await StartFanMode(false,(int)FixedFanDuty.Value);
+ async Task StartFanMode(bool auto,int? fixedDuty=null){
+  if(fanWorker!=null||fanHardware is not { } hw||hw.HasActive||(!auto&&CoolingHeaders.SelectedItem is not CoolingHardware.Header)){CoolingHardwareStatus.Text="Scan fans first; restore active control.";return;}
   try{
-   var curve=CoolingCurve.Text;CoolingPolicy.ParseCurve(curve);
-   string id=h.Pwm.Identifier.ToString();
-   if(System.Windows.MessageBox.Show($"Control {h.Label} using live CPU/GPU temperatures? Case fans only; 70–100%, at least starting duty. Close competing fan software.","Live cooling",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+   var curve=auto?CoolingPolicy.AutoCurve:fixedDuty is int d?$"30:{d},65:{d},75:100":CoolingCurve.Text;CoolingPolicy.ParseCurve(curve);
+   var h=CoolingHeaders.SelectedItem as CoolingHardware.Header;string id=auto?"auto":h!.Pwm.Identifier.ToString();
+   if(System.Windows.MessageBox.Show((auto?"Control all eligible running case and GPU fans":"Control "+h!.Label)+" using live temperatures? 70–100%, at least starting duty; excludes pumps/CPU fans. Confirm no competing controller owns them.","Live cooling",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
    ShutdownCoolingHardware();
    var exe=Environment.ProcessPath??throw new InvalidOperationException("Executable unavailable.");
    var info=new ProcessStartInfo(exe){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true};

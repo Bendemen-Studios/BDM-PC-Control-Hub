@@ -120,3 +120,11 @@ Assert(VendorFanPackets.TtStatus(sample,1)==(1500,45),"Thermaltake RPM little en
 Assert(VendorFanPackets.LiMode(0xa102,4,true)[3]==0x88&&VendorFanPackets.LiSpeed(4)[3]==100,"UNI restore sync and full duty");
 Assert(VendorFanPackets.LiRpm(VendorFanPackets.Packet(65,0xe0,0x05,0xdc),0xa102,1)==1500,"UNI RPM big endian");
 Console.WriteLine("Sakura and vendor protocol tests passed");
+
+Assert(CoolingPolicy.CanGpuBoost("GPU Fan #1",1200,45,0,100,false),"GPU eligible");
+Assert(CoolingPolicy.CanGpuBoost("Fan 2",900,40,0,100,false),"GPU numbered fan");
+Assert(!CoolingPolicy.CanGpuBoost("Pump",1200,45,0,100,false),"GPU pump excluded");
+Assert(!CoolingPolicy.CanGpuBoost("GPU Fan",0,45,0,100,false),"GPU zero RPM excluded");
+Assert(!CoolingPolicy.CanGpuBoost("GPU Fan",1200,45,0,100,true),"GPU external mode excluded");
+var autoCurve=CoolingPolicy.ParseCurve(CoolingPolicy.AutoCurve);
+Assert(CoolingPolicy.LiveDuty(autoCurve,50,45)==70&&CoolingPolicy.LiveDuty(autoCurve,60,45)==80&&CoolingPolicy.LiveDuty(autoCurve,75,45)==100,"automatic cooling curve");

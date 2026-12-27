@@ -284,3 +284,7 @@ Mandatory elevation, live case-fan curves, direct Nollie USB lighting and Window
 
 ## RC24.2
 Native Thermaltake and Lian Li USB fan adapters, Sakura monochrome RGB, LCD detection and JPEG export. See [RC24.2](docs/rc242.md) for model and safety limits.
+
+## RC24.3
+
+Animated desktop wallpaper, direct Sakura lighting and GPU/case automatic cooling: [release notes](docs/rc243.md).

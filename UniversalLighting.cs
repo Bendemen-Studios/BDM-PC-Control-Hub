@@ -28,7 +28,7 @@ public partial class MainWindow {
     stop.Token.ThrowIfCancellationRequested();
     if(c){while(chromaBusy){await Task.Delay(50,stop.Token);}var session=chromaSession??throw new InvalidOperationException("Chroma session lost.");chromaBusy=true;try{int color=LightingColor.Chroma(hex);await ChromaRequest(HttpMethod.Put,new Uri(session,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});}finally{chromaBusy=false;}}
     SyncStatus.Text="Accepted: #"+hex+" | "+(w?"WLED ":"")+(c?"Chroma":"")+". Verify visually.";
-    await Task.Delay(TimeSpan.FromSeconds(3),stop.Token);
+    await Task.Delay(TimeSpan.FromMilliseconds(c&&!w&&profile.Effect==6?500:3000),stop.Token);
    }
   }catch(OperationCanceledException){SyncStatus.Text="Stopped; WLED retains last color.";}catch(Exception ex){SyncStatus.Text="Stopped: "+ex.Message+". Some outputs may retain the last color.";}
   finally{if(c){while(chromaBusy)await Task.Delay(50);try{await ReleaseChroma();}catch{SyncStatus.Text+=" Chroma release failed; session should expire.";}}universalStop=null;SyncStart.IsEnabled=true;}

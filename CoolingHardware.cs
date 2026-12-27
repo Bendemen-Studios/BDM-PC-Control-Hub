@@ -5,6 +5,7 @@ using LibreHardwareMonitor.Hardware;
 namespace Bdm;
 internal sealed class CoolingHardware : IDisposable {
  internal sealed record Header(IHardware Hardware,ISensor Rpm,ISensor Pwm) {
+  internal bool Gpu=>Hardware.HardwareType.ToString().StartsWith("Gpu",StringComparison.Ordinal);
   internal string Label => $"{Hardware.Name} / {Pwm.Name}";
   public override string ToString()=>Label;
  }
@@ -14,7 +15,9 @@ internal sealed class CoolingHardware : IDisposable {
  internal readonly List<Header> Headers=new();
  internal Header? Active {get;private set;}
  long boostStarted;
- float initialDuty,lastDuty=-1;
+ readonly Dictionary<Header,float> curveActive=new();
+ readonly Dictionary<Header,float> lastDuty=new();
+ internal bool HasActive=>Active!=null||curveActive.Count>0;
  internal bool Expired=>Active!=null&&Stopwatch.GetElapsedTime(boostStarted).TotalSeconds>=CoolingPolicy.BoostSeconds;
  internal void Open() {
   try{owns=ownership.WaitOne(0);}catch(AbandonedMutexException){owns=true;}
@@ -26,6 +29,15 @@ internal sealed class CoolingHardware : IDisposable {
      var matches=hw.Sensors.Where(s=>s.SensorType==SensorType.Fan&&string.Equals(s.Name,pwm.Name,StringComparison.OrdinalIgnoreCase)).ToArray();
      if(matches.Length==1)Headers.Add(new Header(hw,matches[0],pwm));
     }
+  foreach(var gpu in computer.Hardware.Where(h=>h.HardwareType.ToString().StartsWith("Gpu",StringComparison.Ordinal))){
+   var controls=gpu.Sensors.Where(s=>s.SensorType==SensorType.Control&&s.Control!=null&&CoolingPolicy.GpuHeader(s.Name)).ToArray();
+   var fans=gpu.Sensors.Where(s=>s.SensorType==SensorType.Fan&&CoolingPolicy.GpuHeader(s.Name)).ToArray();
+   foreach(var pwm in controls){
+    var matches=fans.Where(s=>string.Equals(s.Name,pwm.Name,StringComparison.OrdinalIgnoreCase)).ToArray();
+    if(matches.Length==1)Headers.Add(new Header(gpu,matches[0],pwm));
+    else if(controls.Length==1&&fans.Length==1)Headers.Add(new Header(gpu,fans[0],pwm));
+   }
+  }
  }
  static IEnumerable<IHardware> Descendants(IHardware root){yield return root;foreach(var child in root.SubHardware)foreach(var h in Descendants(child))yield return h;}
  internal void Refresh(){foreach(var root in computer.Hardware)foreach(var hw in Descendants(root))hw.Update();}
@@ -42,38 +54,51 @@ internal sealed class CoolingHardware : IDisposable {
   return result.Count==0?"No hardware sensor data.":string.Join(Environment.NewLine,result);
  }
  internal void Boost(Header h){
-  if(Active!=null)throw new InvalidOperationException("Restore automatic control first.");
+  if(HasActive)throw new InvalidOperationException("Restore automatic control first.");
   if(!Headers.Contains(h))throw new InvalidOperationException("Scan again.");
   Refresh();var c=h.Pwm.Control!;
-  if(!CoolingPolicy.CanBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode==ControlMode.Software))
+  if(!Eligible(h))
    throw new InvalidOperationException("Header not eligible: RPM/PWM missing, external software mode, or 100% unavailable.");
   Active=h;boostStarted=Stopwatch.GetTimestamp();
   try{c.SetSoftware(100);}catch{Restore();throw;}
  }
- internal void StartCurve(Header h){
-  Refresh();var c=h.Pwm.Control!;
-  if(!Headers.Contains(h)||!CoolingPolicy.CanBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode==ControlMode.Software))throw new InvalidOperationException("Header not eligible.");
-  initialDuty=h.Pwm.Value!.Value;Active=h;
+ internal bool Eligible(Header h){
+  var c=h.Pwm.Control!;
+  return Headers.Contains(h)&&(h.Gpu?CoolingPolicy.CanGpuBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode!=ControlMode.Default):CoolingPolicy.CanBoost(h.Pwm.Name,h.Rpm.Value,h.Pwm.Value,c.MinSoftwareValue,c.MaxSoftwareValue,c.ControlMode==ControlMode.Software));
  }
+ internal void StartCurve(Header h){Refresh();if(HasActive||!Eligible(h))throw new InvalidOperationException("Fan not eligible; missing RPM/PWM or automatic mode.");curveActive.Add(h,h.Pwm.Value!.Value);}
+ internal void StartAuto(){
+  Refresh();if(HasActive)throw new InvalidOperationException("Restore first.");
+  foreach(var h in Headers.Where(Eligible))curveActive.Add(h,h.Pwm.Value!.Value);
+  if(curveActive.Count==0)throw new InvalidOperationException("No eligible running case/GPU fans.");
+ }
+ float MaxTemp(IHardware root){var temps=Descendants(root).SelectMany(x=>x.Sensors).Where(s=>s.SensorType==SensorType.Temperature&&s.Value is >0 and <150).Select(s=>s.Value!.Value).Where(float.IsFinite).ToArray();if(temps.Length==0)throw new InvalidOperationException("Temperature missing: "+root.Name);return temps.Max();}
  internal string ApplyCurve((int T,int D)[] points){
-  var h=Active??throw new InvalidOperationException("No active header.");Refresh();
-  if(h.Rpm.Value is not float rpm||!float.IsFinite(rpm)||rpm<=0)throw new InvalidOperationException("Fan RPM unavailable.");
+  if(curveActive.Count==0)throw new InvalidOperationException("No active fans.");Refresh();
   var cpu=computer.Hardware.Where(x=>x.HardwareType==HardwareType.Cpu).ToArray();
   var gpu=computer.Hardware.Where(x=>x.HardwareType.ToString().StartsWith("Gpu",StringComparison.Ordinal)).ToArray();
-  if(cpu.Length==0)throw new InvalidOperationException("CPU sensor unavailable.");
-  float MaxTemp(IHardware root){var temps=Descendants(root).SelectMany(x=>x.Sensors).Where(s=>s.SensorType==SensorType.Temperature&&s.Value is >0 and <150).Select(s=>s.Value!.Value).Where(float.IsFinite).ToArray();if(temps.Length==0)throw new InvalidOperationException("Temperature missing: "+root.Name);return temps.Max();}
-  float t=cpu.Concat(gpu).Max(MaxTemp);var c=h.Pwm.Control!;
-  var duty=CoolingPolicy.LiveDuty(points,t,initialDuty,c.MinSoftwareValue);
-  if(lastDuty!=duty){c.SetSoftware(duty);lastDuty=duty;}
-  if(c.ControlMode!=ControlMode.Software)throw new InvalidOperationException("Software PWM mode not acknowledged.");
-  return $"{h.Label} · {t:F0} °C · requested {duty:F0}% · measured {rpm:F0} RPM";
+  var values=new List<(Header H,float Duty,float Temp,float Rpm)>();
+  foreach(var pair in curveActive){
+   var h=pair.Key;
+   if(h.Rpm.Value is not float rpm||!float.IsFinite(rpm)||rpm<=0)throw new InvalidOperationException("Fan RPM unavailable: "+h.Label);
+   if(!h.Gpu&&cpu.Length==0)throw new InvalidOperationException("CPU sensor unavailable.");
+   float t=h.Gpu?MaxTemp(h.Hardware):cpu.Concat(gpu).Max(MaxTemp);var c=h.Pwm.Control!;
+   if(lastDuty.ContainsKey(h)&&c.ControlMode!=ControlMode.Software)throw new InvalidOperationException("Fan control ownership changed: "+h.Label);
+   values.Add((h,CoolingPolicy.LiveDuty(points,t,pair.Value,c.MinSoftwareValue),t,rpm));
+  }
+  foreach(var v in values){
+   var c=v.H.Pwm.Control!;
+   if(!lastDuty.TryGetValue(v.H,out float last)||last!=v.Duty){lastDuty[v.H]=v.Duty;c.SetSoftware(v.Duty);}
+   if(c.ControlMode!=ControlMode.Software)throw new InvalidOperationException("Software PWM mode not acknowledged.");
+  }
+  return string.Join(" | ",values.Select(v=>$"{v.H.Label} · {v.Temp:F0} °C · {v.Duty:F0}% · {v.Rpm:F0} RPM"));
  }
  internal void Restore(){
-  if(Active is not { } h)return;
-  var c=h.Pwm.Control!;
-  c.SetDefault();
-  if(c.ControlMode!=ControlMode.Default)throw new InvalidOperationException("Automatic mode not acknowledged.");
-  Active=null;
+  var targets=lastDuty.Keys.Concat(Active is { } h?new[]{h}:Array.Empty<Header>()).Distinct().ToArray();
+  var errors=new List<string>();
+  foreach(var target in targets){try{var c=target.Pwm.Control!;c.SetDefault();if(c.ControlMode!=ControlMode.Default)throw new InvalidOperationException();curveActive.Remove(target);lastDuty.Remove(target);if(Active==target)Active=null;}catch{errors.Add(target.Label);}}
+  if(errors.Count>0)throw new InvalidOperationException("Automatic restore failed: "+string.Join(", ",errors));
+  curveActive.Clear();
  }
  public void Dispose(){try{Restore();}finally{try{if(opened)computer.Close();}finally{if(owns){ownership.ReleaseMutex();owns=false;}ownership.Dispose();}}}
 }
@@ -83,9 +108,9 @@ public partial class MainWindow {
  void ScanCoolingHardware(object sender,RoutedEventArgs e){
   if(fanWorker!=null||fanHardware!=null){CoolingHardwareStatus.Text="Stop the existing scan first.";return;}
   if(!AdminLaunch.Elevated){CoolingHardwareStatus.Text="Administrator required. Reopen BDM.";return;}
-  if(System.Windows.MessageBox.Show("Close SignalRGB, Fan Control and other fan-control software first. Scan motherboard sensors?","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+  if(System.Windows.MessageBox.Show("Close SignalRGB, Fan Control and other fan-control software first. Scan motherboard and GPU sensors?","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
   var hw=new CoolingHardware();
-  try{hw.Open();fanHardware=hw;CoolingHeaders.ItemsSource=hw.Headers;CoolingHeaders.SelectedIndex=hw.Headers.Count>0?0:-1;CoolingHardwareStatus.Text=hw.Headers.Count>0?$"{hw.Headers.Count} candidate case headers.": "No controllable case headers. Check PawnIO, BIOS and fan connection.";fanTimer.Tick-=FanHardwareTick;fanTimer.Tick+=FanHardwareTick;fanTimer.Start();FanHardwareTick(null,EventArgs.Empty);}
+  try{hw.Open();fanHardware=hw;CoolingHeaders.ItemsSource=hw.Headers;CoolingHeaders.SelectedIndex=hw.Headers.Count>0?0:-1;CoolingHardwareStatus.Text=hw.Headers.Count>0?$"{hw.Headers.Count} candidate case/GPU fans.": "No controllable case/GPU fans. Check PawnIO, BIOS and fan connection.";fanTimer.Tick-=FanHardwareTick;fanTimer.Tick+=FanHardwareTick;fanTimer.Start();FanHardwareTick(null,EventArgs.Empty);}
   catch(Exception ex){try{hw.Dispose();}catch{}fanHardware=null;CoolingHardwareStatus.Text="Sensor scan failed: "+ex.Message;}
  }
  void FanHardwareTick(object? sender,EventArgs e){
@@ -101,8 +126,8 @@ public partial class MainWindow {
   }
  }
  void BoostCoolingHardware(object sender,RoutedEventArgs e){
-  if(fanHardware is not { } hw||CoolingHeaders.SelectedItem is not CoolingHardware.Header h){CoolingHardwareStatus.Text="Scan and select a case fan first.";return;}
-  if(System.Windows.MessageBox.Show($"Boost {h.Label} to 100% for {CoolingPolicy.BoostSeconds} seconds? Confirm this is a case fan and competing controls are closed.","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+  if(fanHardware is not { } hw||CoolingHeaders.SelectedItem is not CoolingHardware.Header h){CoolingHardwareStatus.Text="Scan and select a fan first.";return;}
+  if(System.Windows.MessageBox.Show($"Boost {h.Label} to 100% for {CoolingPolicy.BoostSeconds} seconds? Confirm this is a case or GPU fan (not a pump) and no competing controller owns it.","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
   try{hw.Boost(h);CoolingHardwareStatus.Text="100% requested · 30 seconds · monitor actual RPM.";}
   catch(Exception ex){CoolingHardwareStatus.Text="Boost failed: "+ex.Message+(hw.Active!=null?" · Restore automatic or reboot.":"");}
  }
