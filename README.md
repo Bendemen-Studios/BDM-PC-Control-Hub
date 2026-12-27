@@ -262,3 +262,6 @@ GitHub-hosted signed release workflow, gated by successful tests and configured 
 
 ### RC23.5
 Optional free private cloud signing and one-time owner setup. See [documentation](docs/rc235.md).
+
+### RC23.6
+Controller Center preview, optional Xbox 360 / DualShock 4 emulation and noninteractive cloud signing fix. See [RC23.6](docs/rc236.md).

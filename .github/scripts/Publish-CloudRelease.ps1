@@ -69,10 +69,11 @@ try{
   $eku=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })
   $ca=@($cert.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509BasicConstraintsExtension] -and $_.CertificateAuthority })
   if($cert.Subject -cne $cert.Issuer -or $ca.Count -ne 0 -or $eku.Count -ne 1 -or $eku[0] -ne '1.3.6.1.5.5.7.3.3'){throw 'Private signing requires a pinned, self-issued non-CA code-signing-only certificate.'}
-  Write-Host "Establishing temporary trust on the isolated runner."
+  if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Private signing requires a disposable GitHub-hosted runner.'}
+  Write-Host "Establishing temporary machine trust on the isolated runner."
   $public=[Security.Cryptography.X509Certificates.X509Certificate2]::new($cert.RawData)
   foreach($storeName in @('Root','TrustedPublisher')){
-   $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
+   $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'LocalMachine')
    try{
     $store.Open('ReadWrite')
     if(!($store.Certificates | Where-Object { (Pin $_) -ceq $pin })){
@@ -114,7 +115,7 @@ try{
 }finally{
  if($pfxFile -and (Test-Path -LiteralPath $pfxFile)){Remove-Item -LiteralPath $pfxFile -Force}
  foreach($storeName in $temporaryTrust){
-  $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'CurrentUser')
+  $store=[Security.Cryptography.X509Certificates.X509Store]::new($storeName,'LocalMachine')
   try{$store.Open('ReadWrite');foreach($entry in @($store.Certificates|Where-Object {(Pin $_) -ceq $pin})){$store.Remove($entry)}}finally{$store.Close()}
  }
  foreach($c in $imported){Remove-Item -LiteralPath ("Cert:\CurrentUser\My\"+$c.Thumbprint) -DeleteKey -ErrorAction SilentlyContinue}

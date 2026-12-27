@@ -1,0 +1,161 @@
+using System.IO;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+namespace Bdm;
+public partial class MainWindow
+{
+    sealed record ControllerChoice(int Index,int Instance,string Name){public override string ToString()=>Name+" · "+Instance;}
+    sealed record ControllerProfile(int Deadzone,bool SwapFaces);
+    IntPtr physicalController;
+    bool controllerInitialized;
+    ControllerVirtual? virtualController;
+    DispatcherTimer? controllerTimer;
+    int controllerTicks;
+    Dictionary<string,ControllerProfile> controllerProfiles=new(StringComparer.OrdinalIgnoreCase);
+    ControllerProfile? manualControllerProfile;
+    string? activeControllerProfile;
+    string ControllerProfilePath=>Path.Combine(Path.GetDirectoryName(settings)!,"controller-profiles.json");
+    void ScanControllers(object sender,RoutedEventArgs e)
+    {
+        if(physicalController!=IntPtr.Zero){ControllerStatus.Text="Disconnect the selected controller first.";return;}
+        try
+        {
+            if(!controllerInitialized){ControllerNative.Init();controllerInitialized=true;LoadControllerProfiles();}
+            ControllerNative.SDL_GameControllerUpdate();
+            var list=new List<ControllerChoice>();
+            int count=ControllerNative.SDL_NumJoysticks();
+            if(count<0)throw new InvalidOperationException(ControllerNative.Error());
+            for(int i=0;i<count;i++)if(ControllerNative.SDL_IsGameController(i)!=0)
+            {
+                int id=ControllerNative.SDL_JoystickGetDeviceInstanceID(i);
+                if(id>=0)list.Add(new(i,id,ControllerNative.Name(i)));
+            }
+            ControllerList.ItemsSource=list;
+            ControllerList.SelectedIndex=list.Count>0?0:-1;
+            ControllerStatus.Text=list.Count==0?"No mapped controllers found. Check USB / Bluetooth.":list.Count+" mapped controller(s)";
+        }
+        catch(Exception ex){ControllerStatus.Text="Controller runtime: "+ex.Message;}
+    }
+    void ConnectController(object sender,RoutedEventArgs e)
+    {
+        if(physicalController!=IntPtr.Zero||ControllerList.SelectedItem is not ControllerChoice choice)return;
+        try
+        {
+            if(ControllerNative.SDL_JoystickGetDeviceInstanceID(choice.Index)!=choice.Instance)throw new InvalidOperationException("Controller list changed. Scan again.");
+            physicalController=ControllerNative.SDL_GameControllerOpen(choice.Index);
+            if(physicalController==IntPtr.Zero||ControllerNative.Instance(physicalController)!=choice.Instance)throw new InvalidOperationException("Connection changed. Scan again.");
+            ControllerTimerStart();ControllerStatus.Text="Connected · "+choice.Name;
+        }
+        catch(Exception ex){CloseControllerSession();ControllerStatus.Text=ex.Message;}
+    }
+    void ControllerTimerStart()
+    {
+        controllerTimer??=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(16)};
+        controllerTimer.Tick-=PollController;controllerTimer.Tick+=PollController;controllerTicks=0;controllerTimer.Start();
+    }
+    void PollController(object? sender,EventArgs e)
+    {
+        if(physicalController==IntPtr.Zero)return;
+        try
+        {
+            ControllerNative.SDL_GameControllerUpdate();
+            if(ControllerNative.SDL_GameControllerGetAttached(physicalController)==0){CloseControllerSession();ControllerStatus.Text="Disconnected";return;}
+            var raw=ControllerNative.Read(physicalController);
+            var frame=raw.WithProfile((int)ControllerDeadzone.Value,ControllerSwap.IsChecked==true);
+            virtualController?.Update(frame);
+            if(++controllerTicks%6==0)
+            {
+                ControllerInput.Text=$"L {frame.LX}, {frame.LY}   R {frame.RX}, {frame.RY}   LT {frame.LT}   RT {frame.RT}\nButtons: {string.Join(" · ",new[]{"A / Cross","B / Circle","X / Square","Y / Triangle","Back","Guide","Start","L3","R3","LB","RB","Up","Down","Left","Right"}.Where((_,i)=>frame.Down(i)))}";
+                ControllerBattery.Text=ControllerNative.Battery(physicalController)+" · LED "+(ControllerNative.SDL_GameControllerHasLED(physicalController)!=0?"available":"unavailable");
+            }
+            if(controllerTicks%60==0)CheckControllerProfile();
+        }
+        catch(Exception ex){CloseControllerSession();ControllerStatus.Text="Controller stopped: "+ex.Message;}
+    }
+    void StartControllerEmulation(object sender,RoutedEventArgs e)
+    {
+        if(physicalController==IntPtr.Zero){ControllerStatus.Text="Connect a physical controller first.";return;}
+        if(ControllerOutput.SelectedIndex==0){StopEmulation();ControllerStatus.Text="Native input";return;}
+        if(ControllerOutput.SelectedIndex==3){ControllerStatus.Text="DualSense output requires a separate validated PS5 driver.";return;}
+        if(virtualController!=null){ControllerStatus.Text="Stop emulation before changing output.";return;}
+        if(MessageBox.Show("Start virtual controller? ViGEmBus must already be installed. Disable duplicate input in the game or Steam Input; BDM does not hide devices.","Controller emulation",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        try
+        {
+            virtualController=new ControllerVirtual(ControllerOutput.SelectedIndex==2);
+            ControllerStatus.Text=ControllerOutput.SelectedIndex==2?"DualShock 4 output active":"Xbox 360 output active";
+        }
+        catch(Exception ex){StopEmulation();ControllerStatus.Text="Virtual controller unavailable: "+ex.Message;}
+    }
+    void StopEmulation(){try{virtualController?.Dispose();}catch{}virtualController=null;}
+    void StopControllerEmulation(object sender,RoutedEventArgs e){StopEmulation();ControllerStatus.Text="Emulation stopped.";}
+    void DisconnectController(object sender,RoutedEventArgs e){CloseControllerSession();ControllerStatus.Text="Disconnected";}
+    void CloseControllerSession()
+    {
+        controllerTimer?.Stop();StopEmulation();
+        if(physicalController!=IntPtr.Zero){try{ControllerNative.SDL_GameControllerClose(physicalController);}catch{}physicalController=IntPtr.Zero;}
+        RestoreControllerProfile();
+        if(ControllerInput!=null)ControllerInput.Text="—";
+        if(ControllerBattery!=null)ControllerBattery.Text="—";
+    }
+    void ShutdownControllers(){CloseControllerSession();if(controllerInitialized){try{ControllerNative.Quit();}catch{}controllerInitialized=false;}}
+    void ApplyControllerLed(object sender,RoutedEventArgs e)
+    {
+        try
+        {
+            if(physicalController==IntPtr.Zero||ControllerNative.SDL_GameControllerHasLED(physicalController)==0)throw new InvalidOperationException("No controllable LED.");
+            string hex=ControllerHex.Text.Trim().TrimStart('#');
+            if(hex.Length!=6||!uint.TryParse(hex,System.Globalization.NumberStyles.HexNumber,null,out uint color))throw new FormatException("Use RRGGBB.");
+            if(ControllerNative.SDL_GameControllerSetLED(physicalController,(byte)(color>>16),(byte)(color>>8),(byte)color)!=0)throw new InvalidOperationException(ControllerNative.Error());
+            ControllerStatus.Text="LED requested · #"+hex.ToUpperInvariant();
+        }
+        catch(Exception ex){ControllerStatus.Text=ex.Message;}
+    }
+    void TestControllerRumble(object sender,RoutedEventArgs e)
+    {
+        try{
+            if(physicalController==IntPtr.Zero||ControllerNative.SDL_GameControllerHasRumble(physicalController)==0)throw new InvalidOperationException("Rumble unavailable.");
+            if(ControllerNative.SDL_GameControllerRumble(physicalController,16000,16000,250)!=0)throw new InvalidOperationException(ControllerNative.Error());
+            ControllerStatus.Text="Rumble test sent.";
+        }catch(Exception ex){ControllerStatus.Text=ex.Message;}
+    }
+    ControllerProfile CurrentControllerProfile()=>new((int)ControllerDeadzone.Value,ControllerSwap.IsChecked==true);
+    void SetControllerProfile(ControllerProfile p){ControllerDeadzone.Value=p.Deadzone;ControllerSwap.IsChecked=p.SwapFaces;}
+    void RestoreControllerProfile(){if(manualControllerProfile!=null)SetControllerProfile(manualControllerProfile);manualControllerProfile=null;activeControllerProfile=null;}
+    void LoadControllerProfiles()
+    {
+        if(!File.Exists(ControllerProfilePath))return;
+        if(new FileInfo(ControllerProfilePath).Length>65536)return;
+        try{var data=JsonSerializer.Deserialize<Dictionary<string,ControllerProfile>>(File.ReadAllText(ControllerProfilePath));if(data!=null)controllerProfiles=new(data.Where(x=>ValidGameName(x.Key)&&x.Value!=null&&x.Value.Deadzone is >=0 and <=50).ToDictionary(x=>x.Key,x=>x.Value),StringComparer.OrdinalIgnoreCase);}catch{}
+    }
+    void SaveControllerProfile(object sender,RoutedEventArgs e)
+    {
+        try
+        {
+            string name=ControllerGame.Text.Trim();if(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))name=name[..^4];
+            if(!ValidGameName(name))throw new FormatException("Enter an executable name.");
+            controllerProfiles[name]=CurrentControllerProfile();
+            Directory.CreateDirectory(Path.GetDirectoryName(ControllerProfilePath)!);
+            File.WriteAllText(ControllerProfilePath+".tmp",JsonSerializer.Serialize(controllerProfiles));
+            File.Move(ControllerProfilePath+".tmp",ControllerProfilePath,true);
+            ControllerStatus.Text="Profile saved · "+name;
+        }catch(Exception ex){ControllerStatus.Text=ex.Message;}
+    }
+    void CheckControllerProfile()
+    {
+        if(ControllerAutoProfile.IsChecked!=true){RestoreControllerProfile();return;}
+        string? match=null;
+        foreach(string name in controllerProfiles.Keys.OrderBy(x=>x,StringComparer.OrdinalIgnoreCase))
+        {
+            var processes=Process.GetProcessesByName(name);
+            bool running=processes.Length!=0;foreach(var p in processes)p.Dispose();
+            if(running){match=name;break;}
+        }
+        if(match==activeControllerProfile)return;
+        if(match==null){RestoreControllerProfile();ControllerStatus.Text="Default controller profile";return;}
+        manualControllerProfile??=CurrentControllerProfile();SetControllerProfile(controllerProfiles[match]);activeControllerProfile=match;
+        ControllerStatus.Text="Profile · "+match;
+    }
+}

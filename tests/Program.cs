@@ -48,3 +48,15 @@ Assert(inventory.Single(x=>x.Id=="1532:0091").Entries==2,"interfaces retained");
 Assert(inventory.Single(x=>x.Id=="1532:0091").Name=="Razer Viper 8KHz","friendly model");
 Assert(!inventory.Single(x=>x.Id=="03F0:0591").Healthy,"non-OK status retained");
 Console.WriteLine("Device inventory tests passed");
+
+// SDL normalized input and virtual report conversion (no driver required).
+Assert(default(ControllerFrame).Ps4Buttons()==8,"PS4 neutral D-pad");
+Assert(ControllerFrame.Stick(0)==128&&ControllerFrame.Stick(short.MinValue)==0&&ControllerFrame.Stick(short.MaxValue)==255,"PS4 stick encoding");
+Assert(ControllerFrame.Trigger(-1)==0&&ControllerFrame.Trigger(32767)==255,"trigger clamp");
+var pad=new ControllerFrame((1u<<0)|(1u<<11)|(1u<<14),400,32767,0,0,0,32767);
+Assert(pad.XboxButtons()==0x1009,"Xbox cross and diagonal");
+Assert(pad.Ps4Buttons()==0x821,"PS4 cross, diagonal, R2");
+Assert(pad.WithProfile(10,true).LX==0&&pad.WithProfile(10,true).Down(1)&&!pad.WithProfile(10,true).Down(0),"controller deadzone and remap");
+Assert(ControllerFrame.Invert(short.MinValue)==short.MaxValue,"axis inversion saturation");
+Assert(ControllerFrame.Axis(short.MinValue,10)==-32768,"axis saturation");
+Console.WriteLine("Controller mapping tests passed");

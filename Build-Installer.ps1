@@ -10,6 +10,7 @@ try {
  if (Test-Path -LiteralPath $oldManifest) { Remove-Item -LiteralPath $oldManifest -ErrorAction Stop }
  & dotnet publish .\BdmAudioMixer.csproj -c Release -r win-x64 --self-contained true -o $stage
  if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $stage 'BdmAudioMixer.exe'))) { throw 'App publish failed.' }
+ & .\Fetch-ControllerRuntime.ps1 -Destination $stage
  if($PublisherPin){
   if(!$UnsignedPreview -or $PublisherPin -notmatch '^[0-9A-Fa-f]{64}$' -or $SourceCommit -notmatch '^[0-9a-f]{40}$'){throw 'Invalid CI candidate metadata'}
   Set-Content -LiteralPath (Join-Path $stage 'update-publisher.sha256') -Value $PublisherPin.ToUpperInvariant() -Encoding ASCII
