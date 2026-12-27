@@ -176,3 +176,22 @@ using(var fixture=new MemoryStream()){
  bool failed=false;try{OpenRgbProtocol.Describe(99,data[..^1]);}catch(InvalidDataException){failed=true;}Assert(failed,"OpenRGB truncated data rejected");
 }
 Console.WriteLine("OpenRGB SDK protocol tests passed");
+
+var managedDevice=new OpenRgbDevice(4,"Keyboard","Example","serial","USB port",2,true,new[]{new OpenRgbZone("Keys",2)});
+var managedKey=RgbDeviceProfileStore.Identity(managedDevice)!;
+Assert(managedKey.Length==64&&managedKey==RgbDeviceProfileStore.Identity(managedDevice with {Id=17}),"Device profile independent of session ID");
+Assert(managedKey!=RgbDeviceProfileStore.Identity(managedDevice with {Serial="other"})&&managedKey!=RgbDeviceProfileStore.Identity(managedDevice with {Location="other"})&&managedKey!=RgbDeviceProfileStore.Identity(managedDevice with {Zones=new[]{new OpenRgbZone("Other",2)}}),"Device profile identity changes with physical identity or geometry");
+Assert(RgbDeviceProfileStore.UniqueKey(managedDevice,new[]{managedDevice,managedDevice with {Id=17}})==null,"Ambiguous identity cannot restore");
+Assert(RgbDeviceProfileStore.Identity(managedDevice with {Serial="",Location=""})==null&&RgbDeviceProfileStore.Identity(managedDevice with {Direct=false})==null,"Missing identity and detection-only rejected");
+var managedSettings=new RgbDeviceSettings("#FFFFFF",6,80,40,0,8);
+Assert(managedSettings.Valid&&!(managedSettings with {Hex="#010203\n"}).Valid&&!(managedSettings with {Brightness=101}).Valid&&!(managedSettings with {Sensitivity=0}).Valid,"Device profile input bounds");
+var managedPath=Path.Combine(Path.GetTempPath(),"bdm-rgb-test-"+Guid.NewGuid().ToString("N"),"profiles.json");
+try{
+ Assert(RgbDeviceProfileStore.Load(managedPath).Count==0,"Missing profile store");
+ RgbDeviceProfileStore.Save(managedPath,new(){[managedKey]=managedSettings});
+ Assert(RgbDeviceProfileStore.Load(managedPath)[managedKey]==managedSettings,"Device profile atomic roundtrip");
+ bool rejected=false;try{RgbDeviceProfileStore.Save(managedPath,new(){[managedKey]=managedSettings with {Speed=0}});}catch(InvalidDataException){rejected=true;}
+ Assert(rejected&&RgbDeviceProfileStore.Load(managedPath)[managedKey]==managedSettings,"Invalid save leaves existing profile intact");
+ File.WriteAllText(managedPath,"{\"Version\":99,\"Profiles\":{}}");rejected=false;try{RgbDeviceProfileStore.Load(managedPath);}catch(InvalidDataException){rejected=true;}Assert(rejected,"Unknown schema rejected");
+}finally{Directory.Delete(Path.GetDirectoryName(managedPath)!,true);}
+Console.WriteLine("RGB device manager persistence and identity tests passed");

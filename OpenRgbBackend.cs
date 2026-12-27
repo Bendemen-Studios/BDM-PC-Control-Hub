@@ -41,13 +41,14 @@ internal sealed class OpenRgbBackend:IDisposable {
   }catch{job?.Dispose();StopProcess(p);CleanupConfig(config);throw;}
  }
  void Negotiate(){var bytes=Request(0,OpenRgbProtocol.Negotiate,OpenRgbProtocol.UInt(OpenRgbProtocol.Version));if(bytes.Length!=4||BinaryPrimitives.ReadUInt32LittleEndian(bytes)<OpenRgbProtocol.Version)throw new InvalidOperationException("SDK 6 required.");}
- byte[] Request(uint device,uint command,byte[] payload,bool ackOnly=false){
+ int listGeneration;
+ byte[] Request(uint device,uint command,byte[] payload,bool ackOnly=false,bool detect=false){
   if(process.HasExited)throw new InvalidOperationException("Bundled backend exited.");
   stream.Write(OpenRgbProtocol.Packet(device,command,payload));
   // A v6 server may emit progress or acknowledgements before the data response.
   for(int i=0;i<128;i++){
    var response=OpenRgbProtocol.Read(stream);
-   if(response.Command==OpenRgbProtocol.ListChanged)throw new InvalidOperationException("Device list changed. Stop and rescan.");
+   if(response.Command==OpenRgbProtocol.ListChanged){if(!detect)throw new InvalidOperationException("Device list changed. Stop and rescan.");listGeneration++;continue;}
    if(response.Command==OpenRgbProtocol.Ack){
     if(response.Payload.Length!=8)throw new InvalidDataException("Invalid SDK acknowledgement.");
     uint acknowledged=BinaryPrimitives.ReadUInt32LittleEndian(response.Payload);uint status=BinaryPrimitives.ReadUInt32LittleEndian(response.Payload.AsSpan(4));
@@ -57,7 +58,19 @@ internal sealed class OpenRgbBackend:IDisposable {
   }
   throw new InvalidDataException("No matching SDK reply.");
  }
- internal OpenRgbDevice[] Discover()=>OpenRgbProtocol.Ids(Request(0,OpenRgbProtocol.Count,Array.Empty<byte>())).Select(id=>OpenRgbProtocol.Describe(id,Request(id,OpenRgbProtocol.DeviceData,OpenRgbProtocol.UInt(OpenRgbProtocol.Version)))).ToArray();
+ internal OpenRgbDevice[] Discover()=>Discover(false,CancellationToken.None);
+ internal OpenRgbDevice[] Discover(bool refresh,CancellationToken token){
+  for(int attempt=0;attempt<(refresh?3:1);attempt++){
+   token.ThrowIfCancellationRequested();
+   var ids=OpenRgbProtocol.Ids(Request(0,OpenRgbProtocol.Count,Array.Empty<byte>(),detect:refresh));
+   int generation=listGeneration;
+   var devices=new List<OpenRgbDevice>();
+   foreach(var id in ids){token.ThrowIfCancellationRequested();devices.Add(OpenRgbProtocol.Describe(id,Request(id,OpenRgbProtocol.DeviceData,OpenRgbProtocol.UInt(OpenRgbProtocol.Version),detect:refresh)));}
+   var finalIds=OpenRgbProtocol.Ids(Request(0,OpenRgbProtocol.Count,Array.Empty<byte>(),detect:refresh));
+   if(generation==listGeneration&&ids.SequenceEqual(finalIds))return devices.ToArray();
+  }
+  throw new InvalidOperationException("Device list changed during discovery. Stop and rescan.");
+ }
  internal void Enable(OpenRgbDevice d){if(!d.Direct)throw new InvalidOperationException("Device has no confirmed direct mode.");Request(d.Id,OpenRgbProtocol.CustomMode,Array.Empty<byte>(),true);}
  internal void Send(OpenRgbDevice d,int? zone,int? led,Func<int,string> color){
   if(!d.Direct)throw new InvalidOperationException("Device has no direct mode.");
