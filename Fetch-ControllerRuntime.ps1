@@ -16,7 +16,21 @@ try{
  Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'extracted')
  $dll=@(Get-ChildItem (Join-Path $tmp 'extracted') -Recurse -File -Filter SDL2.dll)
  $license=@(Get-ChildItem (Join-Path $tmp 'extracted') -Recurse -File | Where-Object {$_.Name -match '^(LICENSE|COPYING)(\.txt)?$'})
- if($dll.Count -ne 1 -or $license.Count -lt 1){throw 'SDL runtime or license missing.'}
+ if($dll.Count -ne 1){throw 'SDL runtime missing.'}
+ if($license.Count -eq 0){
+  # Windows binary archives may omit the standalone license. Obtain it from
+  # the same official version's source archive, also verified by asset digest.
+  $sourceName='SDL2-2.32.10.zip'
+  $source=@($release.assets | Where-Object {$_.name -ceq $sourceName})
+  $sourceUrl="https://github.com/libsdl-org/SDL/releases/download/$tag/$sourceName"
+  if($source.Count -ne 1 -or $source[0].browser_download_url -cne $sourceUrl -or $source[0].digest -notmatch '^sha256:[a-f0-9]{64}$'){throw 'SDL source asset or SHA256 unavailable.'}
+  $sourceZip=Join-Path $tmp $sourceName
+  Invoke-WebRequest -UseBasicParsing -Uri $sourceUrl -OutFile $sourceZip -TimeoutSec 60
+  if(('sha256:'+(Get-FileHash -LiteralPath $sourceZip -Algorithm SHA256).Hash.ToLowerInvariant()) -cne $source[0].digest){throw 'SDL source digest mismatch.'}
+  Expand-Archive -LiteralPath $sourceZip -DestinationPath (Join-Path $tmp 'source')
+  $license=@(Get-ChildItem (Join-Path $tmp 'source') -Recurse -File | Where-Object {$_.FullName -match '[\\/]SDL2-2\.32\.10[\\/]LICENSE\.txt$'})
+ }
+ if($license.Count -lt 1){throw 'SDL license missing.'}
  Copy-Item -LiteralPath $dll[0].FullName -Destination (Join-Path $Destination 'SDL2.dll') -Force
  Copy-Item -LiteralPath $license[0].FullName -Destination (Join-Path $Destination 'SDL2-LICENSE.txt') -Force
 }finally{Remove-Item -LiteralPath $tmp -Recurse -Force}

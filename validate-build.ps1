@@ -22,5 +22,5 @@ Invoke-Logged endpoints {
 }
 $results | ConvertTo-Json | Set-Content (Join-Path $logs 'summary.json') -Encoding utf8
 $results | Format-Table
-if ($results.mixer -ne 'passed' -or (!$SkipDriver -and $results.driver -ne 'passed')) { exit 1 }
+if ($results.mixer -ne 'passed' -or (!$SkipDriver -and $results.driver -ne 'passed')) { Get-Content (Join-Path $logs 'mixer.log') | Write-Host; exit 1 }
 # Endpoint enumeration is diagnostic only; it is not proof of playback.
