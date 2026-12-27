@@ -8,6 +8,7 @@ try {
  if (Test-Path -LiteralPath $stage) { throw 'Move or remove the previous installer-publish directory before rebuilding.' }
  $oldManifest = Join-Path $PSScriptRoot 'dist\release-manifest.json'
  if (Test-Path -LiteralPath $oldManifest) { Remove-Item -LiteralPath $oldManifest -ErrorAction Stop }
+ & .\Fetch-HidMaestro.ps1
  & dotnet publish .\BdmAudioMixer.csproj -c Release -r win-x64 --self-contained true -o $stage
  if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $stage 'BdmAudioMixer.exe'))) { throw 'App publish failed.' }
  & .\Fetch-ControllerRuntime.ps1 -Destination $stage

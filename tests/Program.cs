@@ -69,3 +69,11 @@ Assert(HidHidePolicy.PresentGaming(gamingJson,instance!)&&!HidHidePolicy.Present
 Assert(HidHidePolicy.List("--dev-hide \""+instance+"\"\r\n","--dev-hide").Single()==instance,"CLI list parse");
 Assert(!HidHidePolicy.CanEnable(false,1)&&HidHidePolicy.CanEnable(false,0)&&HidHidePolicy.CanEnable(true,1),"preserve existing disabled cloak");
 Console.WriteLine("HidHide policy tests passed");
+
+Assert(MaestroInput.Stick(short.MinValue)==0f&&MaestroInput.Stick(0)==0.5f&&MaestroInput.Stick(short.MaxValue)==1f,"Maestro sticks");
+Assert(MaestroInput.Trigger(-1)==0f&&MaestroInput.Trigger(32767)==1f,"Maestro triggers");
+Assert(MaestroInput.Hat(default)==0&&MaestroInput.Hat(pad)==2,"Maestro neutral and NE");
+Assert(MaestroInput.Hat(new ControllerFrame((1u<<11)|(1u<<12),0,0,0,0,0,0))==0,"Maestro opposite D-pad");
+Assert(MaestroInput.Buttons(new ControllerFrame(0x7ff,0,0,0,0,0,0))==0x7ff,"Maestro all standard buttons");
+Assert(MaestroInput.Buttons(new ControllerFrame(1u<<5,0,0,0,0,0,0))==1024,"Maestro Guide");
+Console.WriteLine("HIDMaestro mapping tests passed");

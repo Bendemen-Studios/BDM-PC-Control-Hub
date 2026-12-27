@@ -1,7 +1,7 @@
 using Nefarius.ViGEm.Client;
 using Nefarius.ViGEm.Client.Targets;
 namespace Bdm;
-internal sealed class ControllerVirtual : IDisposable
+internal sealed class ControllerVirtual : IControllerOutput
 {
     readonly ViGEmClient client;
     IXbox360Controller? xbox;
@@ -16,7 +16,7 @@ internal sealed class ControllerVirtual : IDisposable
         }
         catch{Dispose();throw;}
     }
-    internal void Update(ControllerFrame f)
+    public void Update(ControllerFrame f)
     {
         if(xbox!=null)
         {

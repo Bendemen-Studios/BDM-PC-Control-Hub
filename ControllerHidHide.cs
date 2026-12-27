@@ -104,7 +104,7 @@ internal sealed class ControllerHidHide
             var name=new StringBuilder(512);
             if(CM_Get_Device_IDW(node,name,512,0)!=0)return false;
             string s=name.ToString().ToUpperInvariant();
-            if(s.Contains("VIGEM")||s.Contains("VIRTUAL")||s.StartsWith("ROOT\\")||s.StartsWith("SWD\\"))return false;
+            if(s.Contains("VIGEM")||s.Contains("HIDMAESTRO")||s.Contains("USBIP")||s.Contains("VIRTUAL")||s.StartsWith("ROOT\\")||s.StartsWith("SWD\\"))return false;
             if(s.StartsWith("USB\\VID_")||s.StartsWith("BTHENUM\\")||s.StartsWith("BTHLEDEVICE\\"))physical=true;
             if(s.StartsWith("HTREE\\ROOT\\"))return physical;
             if(CM_Get_Parent(out uint next,node,0)!=0||next==node)return false;

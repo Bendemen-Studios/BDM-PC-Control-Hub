@@ -11,7 +11,7 @@ public partial class MainWindow
     sealed record ControllerProfile(int Deadzone,bool SwapFaces);
     IntPtr physicalController;
     bool controllerInitialized;
-    ControllerVirtual? virtualController;
+    IControllerOutput? virtualController;
     DispatcherTimer? controllerTimer;
     int controllerTicks;
     ControllerHidHide? controllerHidHide;
@@ -99,13 +99,20 @@ public partial class MainWindow
     {
         if(physicalController==IntPtr.Zero){ControllerStatus.Text="Connect a physical controller first.";return;}
         if(ControllerOutput.SelectedIndex<=0){StopEmulation();ControllerStatus.Text="Native input";return;}
-        if(ControllerOutput.SelectedIndex==3){ControllerStatus.Text="DualSense output requires a separate validated PS5 driver.";return;}
         if(virtualController!=null){ControllerStatus.Text="Stop emulation before changing output.";return;}
+        int target=ControllerOutput.SelectedIndex;
+        bool maestro=target>=3;
         bool hide=ControllerHidePhysical.IsChecked==true;
-        if(MessageBox.Show(hide?"Start virtual controller and hide the selected physical controller? HidHide and ViGEmBus must already be installed. A game or controller reconnect may be needed.":"Start virtual controller? ViGEmBus must already be installed. Duplicate input may occur without HidHide.","Controller emulation",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(maestro&&!ControllerMaestro.IsAdministrator){ControllerStatus.Text="HIDMaestro needs administrator rights. Restart BDM as administrator.";return;}
+        string prompt=maestro
+            ?"Start experimental HIDMaestro USB/IP output? The SDK may install or update its signed USB/IP host driver. No test signing or custom certificate is enabled."
+            :"Start virtual controller? ViGEmBus must already be installed.";
+        prompt+=hide?"\nHide only the selected physical controller using HidHide?":"\nDuplicate input may occur without HidHide.";
+        if(MessageBox.Show(prompt,"Controller emulation",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         try
         {
-            virtualController=new ControllerVirtual(ControllerOutput.SelectedIndex==2);
+            if(hide&&new ControllerHidHide(HidHideJournal).Pending)throw new InvalidOperationException("Recover the previous BDM hide session first.");
+            virtualController=maestro?new ControllerMaestro(target):new ControllerVirtual(target==2);
             if(hide)
             {
                 var helper=new ControllerHidHide(HidHideJournal);
@@ -113,7 +120,7 @@ public partial class MainWindow
                 controllerHidHide=helper;
                 ControllerHideStatus.Text=helper.Hide(ControllerNative.PathFor(physicalController));
             }
-            ControllerStatus.Text=ControllerOutput.SelectedIndex==2?"DualShock 4 output active":"Xbox 360 output active";
+            ControllerStatus.Text=maestro?ControllerMaestro.Name(target)+" · experimental output active":target==2?"DualShock 4 output active":"Xbox 360 output active";
         }
         catch(Exception ex){StopEmulation();ControllerStatus.Text="Virtual controller unavailable: "+ex.Message;}
     }

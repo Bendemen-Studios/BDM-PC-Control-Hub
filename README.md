@@ -269,3 +269,6 @@ Controller Center preview, optional Xbox 360 / DualShock 4 emulation and noninte
 
 ### RC23.7
 Optional HidHide integration: automatically selected when the existing official CLI is detected; exact verified physical gaming device only. Session restore and crash recovery. See [RC23.7](docs/rc237.md).
+
+### RC23.8
+Experimental PS5, PS4, Xbox Series, Xbox 360 and Switch Pro output via HIDMaestro USB/IP; existing ViGEmBus paths retained. See [RC23.8](docs/rc238.md).

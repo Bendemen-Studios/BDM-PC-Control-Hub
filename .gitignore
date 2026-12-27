@@ -41,3 +41,5 @@
 update-publisher.sha256
 /BDM-Publish/
 /release-readiness.json
+
+/.dependencies/
