@@ -22,7 +22,7 @@ jobs:
         run: |
           $tokens = $null
           $errors = $null
-          foreach ($script in @('.github/scripts/Publish-CloudRelease.ps1','Setup-PrivateCloudSigning.ps1','Fetch-HidMaestro.ps1')) {
+          foreach ($script in @('.github/scripts/Publish-CloudRelease.ps1','Setup-PrivateCloudSigning.ps1','Fetch-HidMaestro.ps1','Fetch-OpenRgb.ps1')) {
             [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD $script), [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors.Count -gt 0) { $errors | Out-String | Write-Host; throw 'Release script syntax errors' }
           }

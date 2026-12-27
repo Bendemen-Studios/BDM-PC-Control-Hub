@@ -1,4 +1,4 @@
-#define AppVersion "1.0.0-rc.24.7"
+#define AppVersion "1.0.0-rc.24.8"
 [Setup]
 AppId=Bendemen.BDMAudioMixer
 AppName=BDM PC Control Hub
@@ -15,10 +15,10 @@ OutputDir=..\dist
 OutputBaseFilename=BDM-PC-Control-Hub-Setup
 SetupIconFile=bdm.ico
 UninstallDisplayName=BDM PC Control Hub
-VersionInfoVersion=1.0.0.247
-VersionInfoProductVersion=1.0.0.247
-VersionInfoTextVersion=1.0.0-rc.24.7
-VersionInfoProductTextVersion=1.0.0-rc.24.7
+VersionInfoVersion=1.0.0.248
+VersionInfoProductVersion=1.0.0.248
+VersionInfoTextVersion=1.0.0-rc.24.8
+VersionInfoProductTextVersion=1.0.0-rc.24.8
 UninstallDisplayIcon={app}\BdmAudioMixer.exe
 Compression=lzma2
 SolidCompression=yes
