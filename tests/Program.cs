@@ -143,3 +143,14 @@ byte viperCrc=0;for(int i=3;i<=88;i++)viperCrc^=viperWhite[i];
 Assert(viperWhite[89]==viperCrc&&!ViperRgbPackets.Accepted(viperWhite),"Viper command not mistaken for acknowledgement");
 viperWhite[1]=2;Assert(ViperRgbPackets.Accepted(viperWhite),"Viper valid ACK");
 viperWhite[15]=0;Assert(!ViperRgbPackets.Accepted(viperWhite),"Viper corruption rejected");
+
+var hyperXPath=@"\\?\hid#vid_03f0&pid_0591&mi_00#7&test#{guid}";
+Assert(HyperXRgbPackets.Matches(0x03f0,0x0591,hyperXPath,65),"HyperX exact interface");
+Assert(!HyperXRgbPackets.Matches(0x0951,0x16e5,hyperXPath,65)&&!HyperXRgbPackets.Matches(0x03f0,0x0591,hyperXPath.Replace("mi_00","mi_03"),65)&&!HyperXRgbPackets.Matches(0x03f0,0x0591,hyperXPath,64),"HyperX rejects wrong model, interface or length");
+var hyperXFrame=HyperXRgbPackets.Frame(i=>((byte)(i+1), (byte)128, (byte)255));
+Assert(hyperXFrame.Length==9&&hyperXFrame.All(p=>p.Length==65)&&hyperXFrame[0][1]==4&&hyperXFrame[0][2]==0xf2&&hyperXFrame[0][9]==9,"HyperX direct-mode frame");
+Assert(hyperXFrame[1][1]==0x81&&hyperXFrame[1][2]==1&&hyperXFrame[1][3]==128&&hyperXFrame[1][4]==255,"HyperX RGB order");
+Assert(hyperXFrame[2][29]==0x81&&hyperXFrame[2][30]==0&&hyperXFrame[2][31]==0&&hyperXFrame[2][32]==0,"HyperX empty slot zeroed");
+Assert(hyperXFrame[^1][53]==0x81&&hyperXFrame[^1][54]==107&&hyperXFrame[^1].Skip(57).All(x=>x==0),"HyperX final LED and padding");
+Assert(HyperXRgbPackets.Frame(_=>(0,0,0)).Skip(1).All(p=>p.Where((_,i)=>i==0||(i-1)%4!=0).All(b=>b==0)),"HyperX black frame");
+Console.WriteLine("HyperX native RGB protocol tests passed");

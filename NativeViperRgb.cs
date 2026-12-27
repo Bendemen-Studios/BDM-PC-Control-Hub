@@ -35,7 +35,7 @@ public partial class MainWindow {
   PreviewRgb(sender,e);
  }
  void ScanAllRgb(object sender,RoutedEventArgs e){
-  ScanDirectLamps(sender,e);ScanNollie(sender,e);ScanVendorFans(sender,e);ScanNativeLighting(sender,e);ScanRgbBrands(sender,e);
+  ScanHyperXRgb(sender,e);ScanDirectLamps(sender,e);ScanNollie(sender,e);ScanVendorFans(sender,e);ScanNativeLighting(sender,e);ScanRgbBrands(sender,e);
  }
  void BlackPreset(object sender,RoutedEventArgs e)=>SelectSolidColor("#000000");
  void LoadSavedLightingAtStartup(){
