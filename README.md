@@ -42,6 +42,10 @@ The standard new installation is `C:\Program Files\Bendemen\BDM PC Control Hub\B
 
 On first launch the hub copies missing settings, audio and game profiles, routing rules and lighting canvas data from the old local application data folder into `%LOCALAPPDATA%/BDM PC Control Hub`. Existing hub settings win; originals remain untouched. Downloaded update caches are excluded. Existing enabled standard administrator startup tasks are retargeted on launch; a legacy registry-only startup entry requires enabling startup again. The backup tool supports both folder names.
 
+### Administrator startup
+
+On the first normal launch from the standard Program Files installation, the hub offers to create a per-user Windows Task Scheduler task. Choose Yes once to start with administrator rights at sign-in without another UAC prompt. Declining is remembered. The **Start with Windows as administrator** checkbox can enable or remove the task later. UAC stays enabled; launching manually may still require approval. Existing enabled standard tasks are carried forward during the rename.
+
 ## RGB lighting
 
 ### Universal RGB — no separate OpenRGB installation

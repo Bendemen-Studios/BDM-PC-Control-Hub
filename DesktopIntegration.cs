@@ -29,7 +29,26 @@ public partial class MainWindow {
    }catch{Startup.IsChecked=false;}
    using var key=Registry.CurrentUser.OpenSubKey(RunKey);if(key?.GetValue("BDMAudioMixer")!=null&&Startup.IsChecked!=true)Startup.ToolTip="Legacy startup cannot elevate. Enable this option again to create an administrator task.";
   }catch{Startup.IsChecked=false;}
+  Loaded+=OfferAdministratorStartup;
   PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){StopClick(this,new RoutedEventArgs());e.Handled=true;}};
+ }
+ void OfferAdministratorStartup(object sender,RoutedEventArgs e){
+  Loaded-=OfferAdministratorStartup;
+  if(Environment.GetCommandLineArgs().Contains("--startup",StringComparer.OrdinalIgnoreCase))return;
+  try{
+   string expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM PC Control Hub","BDM PC Control Hub.exe");
+   if(!string.Equals(Environment.ProcessPath,expected,StringComparison.OrdinalIgnoreCase))return;
+   string marker=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM PC Control Hub","administrator-startup-choice.txt");
+   if(File.Exists(marker)||Startup.IsChecked==true)return;
+   // An existing disabled task represents a deliberate choice; respect it.
+   dynamic folder=StartupFolder();bool existing;
+   try{var task=folder.GetTask(StartupTaskName());existing=task!=null;}catch(System.Runtime.InteropServices.COMException ex) when((uint)ex.HResult==0x80070002){existing=false;}
+   if(existing)return;
+   var result=MessageBox.Show(this,"Start BDM PC Control Hub automatically when you sign in, with administrator rights? Windows Task Scheduler will remember this choice without disabling UAC. You can turn it off at any time using Start with Windows.","Administrator startup",MessageBoxButton.YesNo,MessageBoxImage.Question);
+   if(result==MessageBoxResult.Yes)Startup.IsChecked=true;
+   Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+   File.WriteAllText(marker,result==MessageBoxResult.Yes?"Enabled requested":"Declined");
+  }catch(Exception ex){Status.Text="Administrator startup: "+ex.Message;}
  }
  void ShowMixer(){Show();WindowState=WindowState.Normal;Activate();}
  void HideToTray(object sender,RoutedEventArgs e)=>Hide();
