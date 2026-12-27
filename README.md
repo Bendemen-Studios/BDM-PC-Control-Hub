@@ -296,3 +296,4 @@ Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device w
 - [RC24.5 — LCD media and RGB apply](docs/rc245.md)
 
 - [RC24.6 — Native RGB and lighting controls](docs/rc246.md)
+- [RC24.7 — Native RGB Expansion](docs/rc247.md)
