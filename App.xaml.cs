@@ -22,7 +22,7 @@ public partial class App : System.Windows.Application {
    Directory.CreateDirectory(dir);
    var path = Path.Combine(dir, "crash.log");
    if (File.Exists(path) && new FileInfo(path).Length > 262144) File.Move(path, path + ".previous", true);
-   File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} RC24.4 {source} {error?.GetType().FullName} HResult={error?.HResult}\n");
+   File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} RC24.5 {source} {error?.GetType().FullName} HResult={error?.HResult}\n");
   } catch { /* Logging must not mask the original failure. */ }
  }
 }

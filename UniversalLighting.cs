@@ -23,14 +23,16 @@ public partial class MainWindow {
    while(!stop.IsCancellationRequested&&!liveRgbClosing){
     if(VendorProcesses().Any(v=>!vendors.Contains(v)))throw new InvalidOperationException("New vendor controller detected; stopped.");
     if(w&&(address!=lightingAddress||listing!=RgbDevices.Text.Trim()))throw new InvalidOperationException("WLED selection changed.");
+    try{profile=ReadLighting();}catch(FormatException){SyncStatus.Text="Enter #RRGGBB; previous color held.";await Task.Delay(500,stop.Token);continue;}
+    if(profile.Effect==2)throw new InvalidOperationException("Wave requires a per-LED backend.");
     var hex=LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile));
     if(w){await RunLightingCommand("--device","0","--mode","static","--color",hex);}
     stop.Token.ThrowIfCancellationRequested();
     if(c){while(chromaBusy){await Task.Delay(50,stop.Token);}var session=chromaSession??throw new InvalidOperationException("Chroma session lost.");chromaBusy=true;try{int color=LightingColor.Chroma(hex);await ChromaRequest(HttpMethod.Put,new Uri(session,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});}finally{chromaBusy=false;}}
     SyncStatus.Text="Accepted: #"+hex+" | "+(w?"WLED ":"")+(c?"Chroma":"")+". Verify visually.";
-    await Task.Delay(TimeSpan.FromMilliseconds(c&&!w&&profile.Effect==6?500:3000),stop.Token);
+    await Task.Delay(TimeSpan.FromMilliseconds(c&&!w?500:3000),stop.Token);
    }
-  }catch(OperationCanceledException){SyncStatus.Text="Stopped; WLED retains last color.";}catch(Exception ex){SyncStatus.Text="Stopped: "+ex.Message+". Some outputs may retain the last color.";}
+  }catch(OperationCanceledException){SyncStatus.Text=w?"Stopped; WLED retains last color.":"Stopped; Chroma released.";}catch(Exception ex){SyncStatus.Text="Stopped: "+ex.Message+". Some outputs may retain the last color.";}
   finally{if(c){while(chromaBusy)await Task.Delay(50);try{await ReleaseChroma();}catch{SyncStatus.Text+=" Chroma release failed; session should expire.";}}universalStop=null;SyncStart.IsEnabled=true;}
  }
  void StopUniversalSync(object sender,RoutedEventArgs e){universalStop?.Cancel();}
