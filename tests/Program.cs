@@ -96,3 +96,16 @@ Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,null,0,100,false),"missing P
 Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,45,0,90,false),"no 100% excluded");
 Assert(!CoolingPolicy.CanBoost("System Fan #1",1200,45,0,100,true),"software mode excluded");
 Console.WriteLine("Cooling policy tests passed");
+
+var liveCurve=CoolingPolicy.ParseCurve("30:20,60:50,85:100");
+Assert(CoolingPolicy.LiveDuty(liveCurve,40,35)==70,"live fan floor");
+Assert(CoolingPolicy.LiveDuty(liveCurve,40,90)==90,"live fan starting PWM floor");
+Assert(CoolingPolicy.LiveDuty(liveCurve,75,35)==100,"live fan hot protection");
+int[] nollieCounts={0,1,0,0,0,0,0,0};
+var nollieReports=NolliePackets.Gen1(8,126,nollieCounts,(ch,led)=>(255,128,64)).ToArray();
+Assert(nollieReports.Length==7&&nollieReports[0][1]==6&&nollieReports[0][2]==128&&nollieReports[0][3]==255&&nollieReports[0][4]==64&&nollieReports[0][5]==0&&nollieReports[^1][1]==255,"Nollie Gen1 GRB and skip outputs");
+var g2=new int[16];g2[0]=1;g2[15]=1;
+var g2Reports=NolliePackets.Gen2(16,g2,false,(ch,led)=>(255,255,255)).ToArray();
+Assert(g2Reports.Length==2&&g2Reports[0][1]==0x40&&g2Reports[0][2]==19&&g2Reports[1][2]==28&&g2Reports[1][4]==2&&g2Reports[1][5]==255,"Nollie16 grouped remap and latch");
+var n2Reports=NolliePackets.Gen2(16,g2,true,(ch,led)=>(255,255,255)).ToArray();
+Assert(n2Reports.Length==2&&n2Reports[0][1]==3&&n2Reports[1][1]==12&&n2Reports[1][2]==1,"Nollie16 NOS2 remap and marker");

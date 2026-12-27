@@ -20,7 +20,7 @@ public partial class MainWindow {
  string? verifiedInstaller;
  bool updateBusy,updateReady,updateInstalling;
  string? notifiedTag;
- static string CurrentRelease=>typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]??"1.0.0-rc.24.0";
+ static string CurrentRelease=>typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]??"1.0.0-rc.24.1";
  string UpdateRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM PC Control Hub","Updates");
  string UpdatePreferences=>Path.Combine(UpdateRoot,"preferences.json");
  record UpdateOptions(bool Automatic=true,int Channel=1,int Interval=1,bool Download=false);

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Text.RegularExpressions;
 namespace Bdm;
 public partial class MainWindow {
- static readonly string[] VendorTokens={"razer","synapse","chroma","msi","mystic","ledkeeper","lightkeeper","ngenuity","hyperx","icue","corsair","steelseries","gamesense","lghub","logitech","lightingservice","armoury","aura","rgbfusion","gigabyte","signalrgb"};
+ static readonly string[] VendorTokens={"razer","synapse","chroma","msi","mystic","ledkeeper","lightkeeper","ngenuity","hyperx","icue","corsair","steelseries","gamesense","lghub","logitech","lightingservice","armoury","aura","rgbfusion","gigabyte","signalrgb","nollie","openrgb"};
  string[] VendorProcesses(){var found=new List<string>();foreach(var p in Process.GetProcesses()){using(p){try{var n=p.ProcessName;if(VendorTokens.Any(t=>n.Contains(t,StringComparison.OrdinalIgnoreCase)))found.Add(n);}catch{}}}return found.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(n=>n).ToArray();}
  void CheckRgbCompatibility(object sender,RoutedEventArgs e){try{var active=VendorProcesses();RgbCompatibilityStatus.Text=active.Length==0?"No known vendor processes detected. This does not guarantee exclusive access.":"Vendor software detected: "+string.Join(", ",active)+". BDM priority requires exclusive access to selected devices; disable competing lighting for those devices.";}catch(Exception ex){RgbCompatibilityStatus.Text="Detection unavailable: "+ex.Message;}}
  bool rgbBusy; DateTime lastRgbWrite=DateTime.MinValue;

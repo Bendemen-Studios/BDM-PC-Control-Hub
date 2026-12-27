@@ -278,3 +278,6 @@ HIDMaestro primary with same-persona ViGEmBus startup fallback for Xbox 360/PS4.
 
 ### RC24.0
 Cooling hardware scan, temporary case-fan boost and opt-in administrator launch. See [RC24.0](docs/rc240.md).
+
+### RC24.1
+Mandatory elevation, live case-fan curves, direct Nollie USB lighting and Windows display LCD dashboard. See [RC24.1](docs/rc241.md). No OpenRGB dependency.

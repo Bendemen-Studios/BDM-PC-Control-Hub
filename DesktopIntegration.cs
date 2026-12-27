@@ -1,5 +1,7 @@
 using System.Windows;
 using Microsoft.Win32;
+using System.Security.Principal;
+using System.IO;
 using Forms = System.Windows.Forms;
 namespace Bdm;
 public partial class MainWindow {
@@ -18,11 +20,41 @@ public partial class MainWindow {
   menu.Items.Add("Emergency stop",null,(_,_)=>Dispatcher.Invoke(()=>StopClick(this,new RoutedEventArgs())));
   menu.Items.Add("Exit",null,(_,_)=>Dispatcher.Invoke(()=>{explicitExit=true;Close();}));
   tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowMixer);
-  try{using var key=Registry.CurrentUser.OpenSubKey(RunKey);Startup.IsChecked=key?.GetValue("BDMAudioMixer")!=null;}catch{}
+  try{
+   dynamic folder=StartupFolder();try{var task=folder.GetTask(StartupTaskName());Startup.IsChecked=task.Enabled;}catch{Startup.IsChecked=false;}
+   using var key=Registry.CurrentUser.OpenSubKey(RunKey);if(key?.GetValue("BDMAudioMixer")!=null&&Startup.IsChecked!=true)Startup.ToolTip="Legacy startup cannot elevate. Enable this option again to create an administrator task.";
+  }catch{Startup.IsChecked=false;}
   PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Escape){StopClick(this,new RoutedEventArgs());e.Handled=true;}};
  }
  void ShowMixer(){Show();WindowState=WindowState.Normal;Activate();}
  void HideToTray(object sender,RoutedEventArgs e)=>Hide();
- void StartupChanged(object sender,RoutedEventArgs e){if(!ready)return;try{using var key=Registry.CurrentUser.CreateSubKey(RunKey);if(Startup.IsChecked==true){var exe=Environment.ProcessPath??throw new InvalidOperationException("Executable unavailable");if(System.IO.Path.GetFileNameWithoutExtension(exe).Equals("dotnet",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Use published executable");key.SetValue("BDMAudioMixer","\""+exe+"\" --startup");}else key.DeleteValue("BDMAudioMixer",false);}catch(Exception ex){Status.Text=ex.Message;}}
+ static string StartupTaskName(){using var identity=WindowsIdentity.GetCurrent();return "BDM PC Control Hub - "+identity.User!.Value;}
+ static dynamic StartupFolder(){
+  dynamic service=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;
+  service.Connect();return service.GetFolder(@"\");
+ }
+ void StartupChanged(object sender,RoutedEventArgs e){
+  if(!ready)return;
+  try{
+   dynamic folder=StartupFolder();string name=StartupTaskName();
+   if(Startup.IsChecked==true){
+    string exe=Environment.ProcessPath??throw new InvalidOperationException("Executable unavailable.");
+    string expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),"Bendemen","BDM Audio Mixer","BdmAudioMixer.exe");
+    if(!string.Equals(Path.GetFullPath(exe),expected,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Administrator startup requires the standard Program Files installation.");
+    if((File.GetAttributes(exe)&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Redirected executable not supported.");
+    for(var d=new DirectoryInfo(Path.GetDirectoryName(exe)!);d!=null;d=d.Parent)if((d.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidOperationException("Redirected install path not supported.");
+    using var identity=WindowsIdentity.GetCurrent();string sid=identity.User!.Value;
+    dynamic service=Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service")!)!;service.Connect();dynamic task=service.NewTask(0);
+    task.RegistrationInfo.Description="Start BDM at sign-in as administrator.";
+    task.Principal.UserId=sid;task.Principal.LogonType=3;task.Principal.RunLevel=1;
+    task.Settings.StartWhenAvailable=true;task.Settings.DisallowStartIfOnBatteries=false;task.Settings.StopIfGoingOnBatteries=false;task.Settings.ExecutionTimeLimit="PT0S";task.Settings.MultipleInstances=2;
+    dynamic trigger=task.Triggers.Create(9);trigger.UserId=sid;
+    dynamic action=task.Actions.Create(0);action.Path=exe;action.Arguments="--startup";action.WorkingDirectory=Path.GetDirectoryName(exe);
+    folder.RegisterTaskDefinition(name,task,6,sid,null,3,null);
+   }else{try{folder.DeleteTask(name,0);}catch(System.Runtime.InteropServices.COMException ex) when((uint)ex.HResult==0x80070002){}}
+   using var key=Registry.CurrentUser.CreateSubKey(RunKey);key.DeleteValue("BDMAudioMixer",false);
+   Status.Text=Startup.IsChecked==true?"Administrator startup enabled.":"Startup disabled.";
+  }catch(Exception ex){Status.Text="Startup: "+ex.Message;bool wasReady=ready;ready=false;try{dynamic folder=StartupFolder();Startup.IsChecked=folder.GetTask(StartupTaskName()).Enabled;}catch{Startup.IsChecked=false;}finally{ready=wasReady;}}
+ }
  void DisposeDesktop(){if(hotkeySource!=null){for(int i=0;i<4;i++)UnregisterHotKey(hotkeySource.Handle,8101+i);hotkeySource.RemoveHook(HotkeyMessage);hotkeySource=null;}if(tray!=null){tray.Visible=false;tray.ContextMenuStrip?.Dispose();tray.Dispose();tray=null;}}
 }

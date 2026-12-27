@@ -4,8 +4,9 @@ namespace Bdm;
 public partial class App : System.Windows.Application {
  bool sessionStarted;
  protected override void OnStartup(StartupEventArgs e) {
+  if (!AdminLaunch.Elevated) { MessageBox.Show("BDM requires administrator rights. Launch the installed executable.","BDM"); Shutdown(1); return; }
+  if (CoolingWorker.TryRun(e.Args, out var result)) { Shutdown(result); return; }
   if (CrashRecovery.TryRunWatchdog(e.Args)) { Shutdown(); return; }
-  if (e.Args.Length==0 && AdminLaunch.TryStartElevated()) { Shutdown(); return; }
   CrashRecovery.StartSession();
   sessionStarted=true;
   DispatcherUnhandledException += (_, a) => RecordFailure("UI", a.Exception);
@@ -21,7 +22,7 @@ public partial class App : System.Windows.Application {
    Directory.CreateDirectory(dir);
    var path = Path.Combine(dir, "crash.log");
    if (File.Exists(path) && new FileInfo(path).Length > 262144) File.Move(path, path + ".previous", true);
-   File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} RC24.0 {source} {error?.GetType().FullName} HResult={error?.HResult}\n");
+   File.AppendAllText(path, $"{DateTimeOffset.UtcNow:O} RC24.1 {source} {error?.GetType().FullName} HResult={error?.HResult}\n");
   } catch { /* Logging must not mask the original failure. */ }
  }
 }
