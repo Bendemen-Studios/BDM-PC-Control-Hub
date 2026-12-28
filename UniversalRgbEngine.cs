@@ -48,7 +48,7 @@ public partial class MainWindow {
     var clock=Stopwatch.StartNew();
     while(!stop.IsCancellationRequested&&!lifecycleClosing){
      if(OpenRgbConflict())throw new InvalidOperationException("Competing RGB controller detected.");
-     LightingProfile profile;try{profile=overrides.Values.All(p=>p!=null)?SharedSettings(overrides.Values.First()!):ReadLighting();}catch(FormatException){OpenRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(150,stop.Token);continue;}
+     LightingProfile profile;try{profile=overrides.Values.All(p=>p!=null)?SharedSettings(overrides.Values.First()!):ReadLiveLighting();}catch(FormatException){OpenRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(150,stop.Token);continue;}
      var t=clock.Elapsed.TotalSeconds;
      var frames=targets.Select(d=>{var p=overrides[d.Id] is { } saved?SharedSettings(saved):profile;return (Device:d,Profile:p,Reactive:ReactiveLevel(p));}).ToArray();
      var acknowledged=new List<uint>();
@@ -56,7 +56,7 @@ public partial class MainWindow {
       foreach(var frame in frames){
        var d=frame.Device;var p=frame.Profile;var reactive=frame.Reactive;
        stop.Token.ThrowIfCancellationRequested();var scope=scopes[d.Id];int count=scope.Zone.HasValue?d.Zones[scope.Zone.Value].Count:d.Leds;
-       backend.Send(d,scope.Zone,scope.Led,i=>p.Effect is 6 or 7?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness,p.Effect==7):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive));
+       backend.Send(d,scope.Zone,scope.Led,i=>ScreenSaverFrameColor(p.Effect is 6 or 7?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness,true):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive)));
        acknowledged.Add(d.Id);
       }
      },stop.Token);}finally{

@@ -17,7 +17,7 @@ BDM brings compatible PC hardware and gaming controls together in its own interf
 | Lighting | Choose colors, brightness, speed and effects; discover available RGB hardware and control supported LEDs and zones. |
 | Cooling | Read temperatures, RPM and supported PWM controls; test case fans or run conservative automatic GPU/case cooling. |
 | Devices & Controllers | Inspect peripherals, manage supported mouse settings, map gamepads and create supported virtual controller outputs. |
-| Wallpaper & LCD | Use a silent animated wallpaper, monochrome Sakura animation, or show local media/dashboard content on a secondary Windows display. |
+| Wallpaper & LCD | Use a silent animated wallpaper, black, white and gold Sakura animation, or show local media/dashboard content on a secondary Windows display. |
 | Updates | Check official GitHub releases, download and verify updates, and install after confirmation. |
 
 ## Install
@@ -52,7 +52,7 @@ On the first normal launch from the standard Program Files installation, the hub
 
 Choose the backend at the top of **Lighting**, then scan, configure targets and apply the shared color/effect from the studio. Scan all enumerates the existing local adapters and offers the separate OpenRGB probe confirmation; WLED uses only a user-provided private address. Chroma and GameSense require their installed vendor services and are not directly enumerated. Stop RGB releases active lighting sessions without cancelling a fan-speed test. Original backend controls remain available for advanced configuration.
 
-The new Sakura Black / White / Gold effect keeps the existing monochrome preset unchanged. Per-LED capable backends animate gold accents; uniform-color backends show a single animated color and static-only adapters still require Static.
+Sakura Black / White / Gold is now the default for both previous Sakura effect indices. Per-LED capable backends animate gold accents; uniform-color backends show a single animated color and static-only adapters still require Static.
 
 
 ### Universal RGB — no separate OpenRGB installation
@@ -66,7 +66,7 @@ BDM includes a separate, unmodified OpenRGB 1.1 portable backend and communicate
 5. Click **Apply live lighting** and confirm. Change shared lighting settings while it runs for devices without a saved override.
 6. Click **Stop** to release the backend. The last lighting mode or color may remain; restore it using your device's normal controls if necessary.
 
-Supported effects include static color, rainbow, wave, breathing, audio-reactive lighting and Bendemen's black-and-white Sakura pattern and optional gold accents. Wave and Sakura use the device's reported LED order; a preview is not proof of physical lighting.
+Supported effects include static color, rainbow, wave, breathing, audio-reactive lighting and Bendemen's Sakura Black / White / Gold pattern. Wave and Sakura use the device's reported LED order; a preview is not proof of physical lighting.
 
 ### Individual device profiles
 
@@ -123,7 +123,11 @@ In **Controllers**, select a detected physical gamepad and inspect its input. Ch
 
 In **Devices**, use inventory and diagnostics to identify peripherals. Native mouse DPI/polling and lighting operations are limited to exact known hardware and remain experimental.
 
-In **Wallpaper**, choose the built-in monochrome Sakura animation or a local supported silent-loop video. BDM uses a native WPF child desktop surface and detects both traditional WorkerW and newer Progman/icon sibling layouts. Explorer desktop attachment and monitor support still depend on Windows. If the desktop layer cannot be verified it does not create an overlay. In **LCD**, select an available Windows display and choose black (default), hardware dashboard, still image, GIF or muted local video. Use the existing JPEG export for unsupported proprietary USB LCDs; direct upload is not universal.
+In **Wallpaper**, choose the built-in black, white and gold Sakura animation or a local supported silent-loop video. BDM uses a native WPF child desktop surface and detects both traditional WorkerW and newer Progman/icon sibling layouts. Explorer desktop attachment and monitor support still depend on Windows. If the desktop layer cannot be verified it does not create an overlay. In **LCD**, select an available Windows display and choose black (default), hardware dashboard, still image, GIF or muted local video. Use the existing JPEG export for unsupported proprietary USB LCDs; direct upload is not universal.
+
+## Screensaver and LED blackout
+
+Enable the Screensaver, set an idle delay and choose Sakura Black / White / Gold or black screen. With LED blackout selected, live, already confirmed RGB sessions send black frames until input returns, then resume prior effects without changing saved profiles. Static one-shot adapters and devices outside BDM control cannot be safely restored automatically. No new hardware ownership is acquired. This is not a Windows lock screen; automatic activation skips fullscreen applications.
 
 ## Updates and troubleshooting
 

@@ -310,3 +310,5 @@ Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device w
 - RC25.0.2 — [Startup services](rc2502.md).
 
 - RC25.0.3 — [Wallpaper and instant settings](rc2503.md).
+
+- RC25.0.4 — [Sakura Gold & Screensaver Blackout](rc2504.md).

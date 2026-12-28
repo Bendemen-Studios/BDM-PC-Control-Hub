@@ -74,7 +74,7 @@ public partial class MainWindow {
     if(chosen.Tt)TtAck(h,VendorFanPackets.TtInit());var clock=Stopwatch.StartNew();
     do{
      VerifyVendorExclusive();double seconds=clock.Elapsed.TotalSeconds;
-     (byte R,byte G,byte B) Color(int i){var hex=profile.Effect is 6 or 7?SakuraPattern.Hex(i,count,seconds,profile.Speed,Math.Min(50,profile.Brightness),profile.Effect==7):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,seconds+(profile.Effect==2?(double)i/count:0),0);var rgb=LightingColor.Rgb(hex);return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);}
+     (byte R,byte G,byte B) Color(int i){var hex=profile.Effect is 6 or 7?SakuraPattern.Hex(i,count,seconds,profile.Speed,Math.Min(50,profile.Brightness),true):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,seconds+(profile.Effect==2?(double)i/count:0),0);var rgb=LightingColor.Rgb(profile.Effect==0?hex:ScreenSaverFrameColor(hex));return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);}
      if(chosen.Tt)TtAck(h,VendorFanPackets.TtRgb(port,count,Color));
      else{var frame=VendorFanPackets.Packet(353,0xe0,(byte)(0x30+zone));for(int i=0;i<count;i++){var c=Color(i);frame[2+3*i]=c.R;frame[3+3*i]=c.B;frame[4+3*i]=c.G;}h.Write(frame,0,frame.Length);LiFeature(li!,VendorFanPackets.Packet(65,0xe0,(byte)(0x10+zone),1,0,0,0));}
     }while(profile.Effect!=0&&!stop.Token.WaitHandle.WaitOne(250));

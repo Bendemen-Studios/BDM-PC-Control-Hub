@@ -85,7 +85,7 @@ public partial class MainWindow {
   catch(Exception ex){OpenRgbStatus.Text=ex.Message;}
  }
  void LoadDeviceProfile(object sender,RoutedEventArgs e){
-  try{var key=SelectedProfileKey();if(!openRgbProfiles.TryGetValue(key,out var p))throw new InvalidOperationException("No saved profile for this device.");RgbHex.Text=p.Hex;RgbEffect.SelectedIndex=p.Effect;RgbBrightness.Value=p.Brightness;RgbSpeed.Value=p.Speed;RgbAudioSource.SelectedIndex=p.Source;RgbSensitivity.Value=p.Sensitivity;OpenRgbScope.SelectedIndex=p.Scope;OpenRgbIndex.Text=p.Index.ToString();OpenRgbStatus.Text="Device profile loaded into editor. Hardware unchanged.";}
+  try{var key=SelectedProfileKey();if(!openRgbProfiles.TryGetValue(key,out var p))throw new InvalidOperationException("No saved profile for this device.");RgbHex.Text=p.Hex;RgbEffect.SelectedIndex=SakuraPattern.CanonicalEffect(p.Effect);RgbBrightness.Value=p.Brightness;RgbSpeed.Value=p.Speed;RgbAudioSource.SelectedIndex=p.Source;RgbSensitivity.Value=p.Sensitivity;OpenRgbScope.SelectedIndex=p.Scope;OpenRgbIndex.Text=p.Index.ToString();OpenRgbStatus.Text="Device profile loaded into editor. Hardware unchanged.";}
   catch(Exception ex){OpenRgbStatus.Text=ex.Message;}
  }
  void RemoveDeviceProfile(object sender,RoutedEventArgs e){

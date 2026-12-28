@@ -101,6 +101,6 @@ public partial class MainWindow {
   StudioConflictStatus.Text=found.Length==0?"No known competing RGB processes detected. Check Windows lighting ownership too.":"Potential competing controllers: "+string.Join(", ",found)+". Close or disable their RGB ownership before applying. Chroma and GameSense require their own vendor runtime.";
  }
  void StudioGold(object sender,RoutedEventArgs e){
-  RgbEffect.SelectedIndex=7;RgbHex.Text="#FFFFFF";StartLightingPreview(sender,e);
+  RgbEffect.SelectedIndex=6;RgbHex.Text="#FFFFFF";StartLightingPreview(sender,e);
  }
 }

@@ -151,7 +151,7 @@ internal sealed class SakuraDesktop : FrameworkElement {
  double t;
  int density=100;
  internal void Advance(int speed,int count){t+=0.033*Math.Clamp(speed,10,200)/100.0;density=Math.Clamp(count,20,180);InvalidateVisual();}
- static readonly Brush[] petals={Brushes.White,Brushes.LightGray,Brushes.Gray};
+ static readonly Brush[] petals={Brushes.White,Brushes.LightGray,Brushes.Gray,Brushes.White,new SolidColorBrush(Color.FromRgb(212,175,55))};
  static double Unit(int index,int salt){uint n=unchecked((uint)(index*374761393+salt*668265263));n=(n^(n>>13))*1274126177u;return (n^(n>>16))/(double)uint.MaxValue;}
 
  protected override void OnRender(DrawingContext dc){
