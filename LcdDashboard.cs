@@ -33,12 +33,12 @@ public partial class MainWindow {
    string ext=Path.GetExtension(dialog.FileName).ToLowerInvariant();
    bool video=ext is ".mp4" or ".wmv" or ".m4v";
    lcdMediaPath=video?ValidateWallpaperVideo(dialog.FileName):ValidateLcdImage(dialog.FileName);
-   LcdMode.SelectedIndex=video?3:2;LcdMediaLabel.Text=Path.GetFileName(lcdMediaPath);LcdStatus.Text="Media selected.";
+   LcdMode.SelectedIndex=video?3:2;LcdMediaLabel.Text=Path.GetFileName(lcdMediaPath);QueueUiAutoSave(SaveArea.Lcd);LcdStatus.Text="Media selected.";
   }catch(Exception ex){LcdStatus.Text=ex.Message;}
  }
  void ScanLcd(object sender,RoutedEventArgs e){
   var displays=Forms.Screen.AllScreens.Select(s=>new LcdDisplay(s.DeviceName,s.Bounds,s.Primary)).ToArray();
-  LcdDisplays.ItemsSource=displays;LcdDisplays.SelectedItem=displays.FirstOrDefault(x=>!x.Primary);LcdStatus.Text=$"{displays.Length} Windows displays.";
+  var previous=(LcdDisplays.SelectedItem as LcdDisplay)?.Name;LcdDisplays.ItemsSource=displays;LcdDisplays.SelectedItem=previous!=null?displays.FirstOrDefault(x=>x.Name==previous):displays.FirstOrDefault(x=>!x.Primary);LcdStatus.Text=$"{displays.Length} Windows displays.";
  }
  static BitmapSource DecodeLcdImage(string file){
   using var input=File.OpenRead(ValidateLcdImage(file));

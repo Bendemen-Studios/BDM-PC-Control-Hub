@@ -1,7 +1,8 @@
 namespace Bdm;
 internal static class SakuraPattern {
+ internal static int CanonicalEffect(int effect)=>effect==7?6:effect;
  // Three drifting clusters, with different velocities and widths, on a dark field.
- internal static string Hex(int led,int count,double seconds,int speed,int brightness,bool gold=false){
+ internal static string Hex(int led,int count,double seconds,int speed,int brightness,bool gold=true){
   double position=(led+0.5)/Math.Max(1,count),t=seconds*Math.Clamp(speed,1,100)/100.0;
   static double Petal(double x,double center,double width){
    double d=x-center;d-=Math.Round(d);return Math.Pow(Math.Max(0,1-Math.Abs(d)/width),1.5);
