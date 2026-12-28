@@ -306,3 +306,5 @@ Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device w
 - RC25.0 — [Unified RGB Studio](rc250.md): central backend controls, saved device targets and Sakura Gold.
 
 - RC25.0.1 — [Automatic routing Gaming fallback](rc2501.md).
+
+- RC25.0.2 — [Startup services](rc2502.md).
