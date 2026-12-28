@@ -105,6 +105,9 @@ The native BDM audio driver is experimental. The app can also use existing VB-Au
 
 ## Cooling and hardware monitoring
 
+Hardware and cooling telemetry start automatically by default on app launch, including tray startup. The Background settings allow each monitor to be disabled, and allow optional automatic low-level sensor scans. Automatic live fan control is separately opt-in, requires confirmation, skips crash recovery and checks for competing fan controllers. The existing conservative Auto curve and hardware safeguards are retained. The mixer retains its separate startup setting.
+
+
 Open **Cooling**, scan hardware and select a positively identified running fan. Available actions depend on the exact sensor/controller. Automatic case and GPU modes use conservative thermal safeguards; supported USB hubs have separate controls for fan speed and RGB.
 
 - Do not use competing fan-control software on the same hardware.

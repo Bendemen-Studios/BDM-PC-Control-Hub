@@ -107,13 +107,16 @@ internal sealed class CoolingHardware : IDisposable {
 public partial class MainWindow {
  CoolingHardware? fanHardware;
  readonly DispatcherTimer fanTimer=new(){Interval=TimeSpan.FromSeconds(2)};
- void ScanCoolingHardware(object sender,RoutedEventArgs e){
-  if(fanWorker!=null||fanHardware!=null){CoolingHardwareStatus.Text="Stop the existing scan first.";return;}
-  if(!AdminLaunch.Elevated){CoolingHardwareStatus.Text="Administrator required. Reopen BDM.";return;}
-  if(System.Windows.MessageBox.Show("Close SignalRGB, Fan Control and other fan-control software first. Scan motherboard and GPU sensors?","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+ void ScanCoolingHardware(object sender,RoutedEventArgs e)=>ScanCoolingHardwareCore(false);
+ bool ScanCoolingHardwareCore(bool startup){
+  if(fanWorker!=null||fanHardware!=null){CoolingHardwareStatus.Text="Stop the existing scan first.";return false;}
+  if(!AdminLaunch.Elevated){CoolingHardwareStatus.Text="Administrator required. Reopen BDM.";return false;}
+  if(startup){
+   if(CoolingWorker.CompetingFanControl()){CoolingHardwareStatus.Text="Startup scan skipped: competing fan control.";return false;}
+  }else if(System.Windows.MessageBox.Show("Close SignalRGB, Fan Control and other fan-control software first. Scan motherboard and GPU sensors?","Cooling",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
   var hw=new CoolingHardware();
-  try{hw.Open();fanHardware=hw;CoolingHeaders.ItemsSource=hw.Headers;CoolingHeaders.SelectedIndex=hw.Headers.Count>0?0:-1;CoolingHardwareStatus.Text=hw.Headers.Count>0?$"{hw.Headers.Count} candidate case/GPU fans.": "No controllable case/GPU fans. Check PawnIO, BIOS and fan connection.";fanTimer.Tick-=FanHardwareTick;fanTimer.Tick+=FanHardwareTick;fanTimer.Start();FanHardwareTick(null,EventArgs.Empty);}
-  catch(Exception ex){try{hw.Dispose();}catch{}fanHardware=null;CoolingHardwareStatus.Text="Sensor scan failed: "+ex.Message;}
+  try{hw.Open();fanHardware=hw;CoolingHeaders.ItemsSource=hw.Headers;CoolingHeaders.SelectedIndex=hw.Headers.Count>0?0:-1;CoolingHardwareStatus.Text=hw.Headers.Count>0?$"{hw.Headers.Count} candidate case/GPU fans.": "No controllable case/GPU fans. Check PawnIO, BIOS and fan connection.";fanTimer.Tick-=FanHardwareTick;fanTimer.Tick+=FanHardwareTick;fanTimer.Start();FanHardwareTick(null,EventArgs.Empty);return true;}
+  catch(Exception ex){try{hw.Dispose();}catch{}fanHardware=null;CoolingHardwareStatus.Text="Sensor scan failed: "+ex.Message;return false;}
  }
  void FanHardwareTick(object? sender,EventArgs e){
   if(fanHardware is not { } hw)return;

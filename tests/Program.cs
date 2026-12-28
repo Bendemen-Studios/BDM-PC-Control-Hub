@@ -241,3 +241,13 @@ try{
  Assert(!(goldProfile with {Scope=3}).Valid&&!(goldProfile with {Index=-1}).Valid&&!(goldProfile with {Effect=8}).Valid,"Studio profile bounds");
 }finally{Directory.Delete(Path.GetDirectoryName(scopePath)!,true);}
 Console.WriteLine("Unified RGB Studio regression tests passed");
+
+var startupDefaults=new StartupServicesOptions();
+Assert(startupDefaults.MonitorHardware&&startupDefaults.MonitorCooling&&!startupDefaults.ScanFanSensors&&!startupDefaults.AutoFanControl,"Safe startup monitoring defaults");
+var oldStartup=JsonSerializer.Deserialize<StartupServicesOptions>(JsonSerializer.Serialize(new{Minimized=true,AutoAudio=true,CloseToTray=true,Recover=false}))!;
+Assert(oldStartup.Minimized&&oldStartup.AutoAudio&&oldStartup.CloseToTray&&oldStartup.MonitorHardware&&oldStartup.MonitorCooling&&!oldStartup.AutoFanControl,"Legacy background options retain settings and enable read-only monitoring");
+var futureStartup=startupDefaults with {AutoFanControl=true,FanScope=1,MonitorHardware=false};
+Assert(futureStartup.CanStartFanControl(false,true,false)&&!futureStartup.CanStartFanControl(true,true,false)&&!futureStartup.CanStartFanControl(false,false,false)&&!futureStartup.CanStartFanControl(false,true,true),"Startup fan control requires opt-in, normal launch, elevation and no conflict");
+Assert(JsonSerializer.Deserialize<StartupServicesOptions>(JsonSerializer.Serialize(futureStartup))==futureStartup&&futureStartup.SafeFanScope==1,"Startup options persist");
+Assert((futureStartup with {FanScope=99}).SafeFanScope==0&&!(futureStartup with {FanScope=99}).CanStartFanControl(false,true,false),"Invalid saved fan scope prevents startup writes");
+Console.WriteLine("Startup service settings tests passed");
