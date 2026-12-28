@@ -91,7 +91,7 @@ public partial class MainWindow
                 ControllerInput.Text=$"L {frame.LX}, {frame.LY}   R {frame.RX}, {frame.RY}   LT {frame.LT}   RT {frame.RT}\nButtons: {string.Join(" · ",new[]{"A / Cross","B / Circle","X / Square","Y / Triangle","Back","Guide","Start","L3","R3","LB","RB","Up","Down","Left","Right"}.Where((_,i)=>frame.Down(i)))}";
                 ControllerBattery.Text=ControllerNative.Battery(physicalController)+" · LED "+(ControllerNative.SDL_GameControllerHasLED(physicalController)!=0?"available":"unavailable");
             }
-            if(controllerTicks%60==0)CheckControllerProfile();
+            if(controllerTicks%60==0)RunTransientSettings(CheckControllerProfile);
         }
         catch(Exception ex){CloseControllerSession();ControllerStatus.Text="Controller stopped: "+ex.Message;}
     }

@@ -76,7 +76,7 @@ Supported effects include static color, rainbow, wave, breathing, audio-reactive
 - The auto-refresh option queries the backend's exposed device list every five seconds while idle after your confirmed scan. Hardware that is not hot-plug detected by OpenRGB may require stopping and rescanning. During streaming, detected device-list changes stop the session instead of silently retargeting writes.
 - The compatibility and diagnostics box distinguishes direct-mode devices, detection-only devices, profile matches and SDK acknowledgements. An acknowledgement is not proof that the LEDs visibly changed.
 
-Profiles are local to the Windows user in `%LOCALAPPDATA%/BDM PC Control Hub/rgb-device-profiles.json`. A changed device location or LED geometry, or missing/ambiguous identity, can prevent matching. In that case use shared lighting or save a new device profile when identity is unique. Saved device profiles now include optional zone or LED targets. Matched devices are selected on a fresh scan by default; uncheck automatic selection or saved target restoration to override it. An explicit single-zone or single-LED selection takes priority. Profiles are restored after detection, not automatically written to hardware on Windows startup, resume or reconnection. The individual profile manager applies to the bundled OpenRGB backend; other lighting backends retain their existing controls.
+Profiles are local to the Windows user in `%LOCALAPPDATA%/BDM PC Control Hub/rgb-device-profiles.json`. A changed device location or LED geometry, or missing/ambiguous identity, can prevent matching. In that case use shared lighting or save a new device profile when identity is unique. Saved device profiles now include optional zone or LED targets. The last explicitly selected devices are restored by unique stable identity on a fresh scan; if no selection is saved, matched device profiles are selected by default; uncheck automatic selection or saved target restoration to override it. An explicit single-zone or single-LED selection takes priority. Profiles are restored after detection, not automatically written to hardware on Windows startup, resume or reconnection. The individual profile manager applies to the bundled OpenRGB backend; other lighting backends retain their existing controls.
 
 ### Other lighting backends
 
@@ -123,7 +123,7 @@ In **Controllers**, select a detected physical gamepad and inspect its input. Ch
 
 In **Devices**, use inventory and diagnostics to identify peripherals. Native mouse DPI/polling and lighting operations are limited to exact known hardware and remain experimental.
 
-In **Wallpaper**, choose the built-in monochrome Sakura animation or a local supported silent-loop video. Explorer desktop attachment and monitor support depend on Windows. In **LCD**, select an available Windows display and choose black (default), hardware dashboard, still image, GIF or muted local video. Use the existing JPEG export for unsupported proprietary USB LCDs; direct upload is not universal.
+In **Wallpaper**, choose the built-in monochrome Sakura animation or a local supported silent-loop video. BDM uses a native WPF child desktop surface and detects both traditional WorkerW and newer Progman/icon sibling layouts. Explorer desktop attachment and monitor support still depend on Windows. If the desktop layer cannot be verified it does not create an overlay. In **LCD**, select an available Windows display and choose black (default), hardware dashboard, still image, GIF or muted local video. Use the existing JPEG export for unsupported proprietary USB LCDs; direct upload is not universal.
 
 ## Updates and troubleshooting
 
@@ -137,7 +137,7 @@ If a feature does not work:
 - If the Universal RGB backend is missing, install the complete BDM package instead of copying only the executable.
 - For unsupported or failing hardware, open a GitHub issue with the BDM version, Windows version, exact model, relevant status message and reproduction steps. Remove personal identifiers, device serial numbers or private paths from shared diagnostics.
 
-Settings are stored locally under `%LOCALAPPDATA%\BDM PC Control Hub` (some legacy audio settings preserve their original location). Use the included settings backup utility before troubleshooting or updating. Uninstall through Windows Apps; separately installed drivers have their own removal procedures.
+Selections, checkboxes, audio mixer changes, shared lighting, wallpaper and LCD preferences are automatically saved locally. Slider/text edits are coalesced briefly; temporary hardware approvals and automatic game-profile overrides are not saved as startup consent. Settings are stored locally under `%LOCALAPPDATA%\BDM PC Control Hub` (some legacy audio settings preserve their original location). Use the included settings backup utility before troubleshooting or updating. Uninstall through Windows Apps; separately installed drivers have their own removal procedures.
 
 ## Build and contribute
 
