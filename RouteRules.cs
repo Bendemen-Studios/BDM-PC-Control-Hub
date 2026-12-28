@@ -4,6 +4,10 @@ using System.IO;
 using System.Linq;
 namespace Bdm;
 internal static class RouteRules {
+ internal const int GamingChannel=0;
+ // An explicit rule wins; unknown processes qualify only when they have an active render session.
+ internal static int? ResolveChannel(IReadOnlyDictionary<string,int> rules,string processName,bool activeRenderSession)
+  =>rules.TryGetValue(processName,out int channel)?channel:activeRenderSession?GamingChannel:null;
  internal static Dictionary<string,int> Defaults()=>new(StringComparer.OrdinalIgnoreCase){
   ["cs2"]=0,["FortniteClient-Win64-Shipping"]=0,["RocketLeague"]=0,["sonic"]=1,["sonicandsegaallstarsracing"]=1,["Sonic & SEGA All-Stars Racing"]=1,
   ["retroarch"]=1,["dolphin"]=1,["pcsx2"]=1,["duckstation-qt-x64-ReleaseLTCG"]=1,["dosbox"]=1,

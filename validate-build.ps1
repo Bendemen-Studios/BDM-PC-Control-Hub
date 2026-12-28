@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $logs = Join-Path $root 'validation-results'
 New-Item -ItemType Directory -Force $logs | Out-Null
-$results = [ordered]@{ version='1.0.0-rc.25.0'; utc=[DateTime]::UtcNow.ToString('o'); mixer='not run'; driver='not run'; endpoints='not run'; hardware='not tested' }
+$results = [ordered]@{ version='1.0.0-rc.25.0.1'; utc=[DateTime]::UtcNow.ToString('o'); mixer='not run'; driver='not run'; endpoints='not run'; hardware='not tested' }
 function Invoke-Logged([string]$Name,[scriptblock]$Action) {
   try { & $Action *>&1 | Out-File (Join-Path $logs "$Name.log") -Encoding utf8; $results[$Name]='passed' }
   catch { $_ | Out-File (Join-Path $logs "$Name.log") -Append; $results[$Name]='failed' }

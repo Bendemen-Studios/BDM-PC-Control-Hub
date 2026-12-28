@@ -20,7 +20,15 @@ Console.WriteLine("Update policy tests passed");
 
 Assert(UpdatePolicy.ParseRelease("1.0.0-rc.22.9.2").CompareTo(UpdatePolicy.ParseRelease("1.0.0-rc.22.9.1"))>0,"patch order");
 Assert(RouteRules.Validate(new Dictionary<string,int>{{"Sonic.exe",1}})["sonic"]==1,"normalized exact match");
-Assert(!RouteRules.Defaults().ContainsKey("unknown"),"unknown apps untouched");
+var defaults=RouteRules.Defaults();
+Assert(RouteRules.ResolveChannel(defaults,"unknown",true)==0,"unknown active audio defaults to Gaming");
+Assert(RouteRules.ResolveChannel(defaults,"unknown",false)==null,"unknown inactive process is untouched");
+Assert(RouteRules.ResolveChannel(defaults,"Spotify",true)==5,"Music rule overrides Gaming fallback");
+Assert(RouteRules.ResolveChannel(defaults,"Discord",true)==3,"Chat rule overrides Gaming fallback");
+Assert(RouteRules.ResolveChannel(defaults,"retroarch",false)==1,"explicit app rule can route before audio starts");
+var custom=RouteRules.Validate(new Dictionary<string,int>{{"custom.exe",4}});
+Assert(RouteRules.ResolveChannel(custom,"CUSTOM",true)==4,"custom rule overrides fallback");
+Assert(RouteRules.ResolveChannel(custom,"other",true)==RouteRules.GamingChannel,"fallback remains with custom-only rules");
 foreach(var badRule in new[]{new KeyValuePair<string,int>("*.exe",1),new KeyValuePair<string,int>("game",6)}){
  bool rejected=false;try{RouteRules.Validate(new[]{badRule});}catch(InvalidDataException){rejected=true;}Assert(rejected,"invalid route rejected");
 }
