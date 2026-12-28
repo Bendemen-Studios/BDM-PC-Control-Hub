@@ -65,7 +65,7 @@ public partial class MainWindow : Window {
  void EditRules(object s,RoutedEventArgs e){
   try{
    var rules=router.LoadRules();var panel=new StackPanel{Margin=new Thickness(16)};
-   panel.Children.Add(new TextBlock{Text="Enter executable names separated by commas or new lines. Unknown apps are not changed.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)});
+   panel.Children.Add(new TextBlock{Text="Enter executable names separated by commas or new lines. Unknown apps with active audio automatically use Gaming; explicit rules take priority.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,10)});
    var fields=new List<TextBox>();
    for(int i=0;i<names.Length;i++){
     panel.Children.Add(new TextBlock{Text=names[i],FontWeight=FontWeights.SemiBold});

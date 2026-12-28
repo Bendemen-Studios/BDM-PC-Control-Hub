@@ -96,7 +96,7 @@ Close competing RGB applications or disable their control before applying a BDM 
 ## Audio mixer and game profiles
 
 - Select an audio backend and a real playback device in **Audio**, then start the mixer at a low volume.
-- Route apps separately in **Audio: routing** or via Windows sound settings. **Music** has its own channel; Media mute and gain do not affect Music, but master mute/gain still apply.
+- Route apps separately in **Audio: routing** or via Windows sound settings. While auto-routing is enabled, explicit application rules take priority; unknown apps with an active playback session default to Gaming. Background processes without playback, system sounds and BDM itself are excluded from fallback. If the Gaming endpoint is disconnected or ambiguous, the app is left unchanged. **Music** has its own channel; Media mute and gain do not affect Music, but master mute/gain still apply.
 - Adjust channel volume, effects and the output device. Use **Audio: spatial** to try spatial processing or leave it off for Windows spatial processing.
 - Use **Games** to save profiles and enable automatic matching by executable if desired. Automatic hardware lighting is session-scoped and requires appropriate permissions and a compatible backend.
 - If the output is silent, check the selected physical output, input endpoint and Windows per-app assignment. Stop unneeded competing mixers and avoid routing the mixer output back into its own input.
