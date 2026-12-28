@@ -16,6 +16,7 @@ public partial class MainWindow {
  bool screenSaverReady,screenSaverActive,screenSaverClosing;
  volatile bool saverBlackout;
  uint saverInput;uint? lastAutoInput;
+ readonly ScreenSaverActivation screenSaverActivation=new();
  string ScreenSaverPath=>Path.Combine(Path.GetDirectoryName(settings)!,"screensaver.json");
  [StructLayout(LayoutKind.Sequential)] struct LastInputInfo {internal uint Size,Time;}
  [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] static extern bool GetLastInputInfo(ref LastInputInfo info);
@@ -35,9 +36,10 @@ public partial class MainWindow {
  }
  void ScreenSaverOptionsChanged(object sender,RoutedEventArgs e){
   if(!screenSaverReady)return;
+  screenSaverActivation.RestartIdle(GetTickCount64());lastAutoInput=null;
+  if(screenSaverActive)StopScreenSaverCore("Screensaver options changed.");
   try{
    SettingsFile.Write(ScreenSaverPath,new ScreenSaverSettings(ScreenSaverEnabled.IsChecked==true,ScreenSaverDelay.SelectedIndex,ScreenSaverMode.SelectedIndex,ScreenSaverBlackout.IsChecked==true));
-   if(ScreenSaverEnabled.IsChecked!=true&&screenSaverActive)StopScreenSaverCore("Screensaver disabled.");
    ScreenSaverStatus.Text=ScreenSaverEnabled.IsChecked==true?$"Enabled · {ScreenSaverPolicy.Minutes(ScreenSaverDelay.SelectedIndex)} minute(s) inactivity.":"Automatic screensaver disabled.";
   }catch(Exception ex){ScreenSaverStatus.Text="Could not save settings: "+ex.Message;}
  }
@@ -49,16 +51,32 @@ public partial class MainWindow {
  void ScreenSaverIdleTick(object? sender,EventArgs e){
   if(lifecycleClosing||hardwareClosed||!ReadLastInput(out uint last))return;
   if(screenSaverActive){if(last!=saverInput)StopScreenSaverCore("Input detected · previous live RGB resumed.");return;}
-  if(ScreenSaverEnabled.IsChecked!=true||FullscreenForeground()||lastAutoInput==last)return;
-  if(ScreenSaverPolicy.IdleMilliseconds(unchecked((uint)GetTickCount64()),last)>=(uint)(ScreenSaverPolicy.Minutes(ScreenSaverDelay.SelectedIndex)*60000))
+  if(!screenSaverActivation.CanStart||ScreenSaverEnabled.IsChecked!=true)return;
+  if(screenSaverActivation.CanAutoStart(true,FullscreenForeground(),lastAutoInput,GetTickCount64(),last,ScreenSaverDelay.SelectedIndex))
    {lastAutoInput=last;StartScreenSaverCore();}
  }
  void StartScreenSaverNow(object sender,RoutedEventArgs e)=>StartScreenSaverCore();
- void StopScreenSaverNow(object sender,RoutedEventArgs e)=>StopScreenSaverCore("Screensaver stopped.");
+ void StopScreenSaverNow(object sender,RoutedEventArgs e){screenSaverActivation.RestartIdle(GetTickCount64());lastAutoInput=null;StopScreenSaverCore("Screensaver stopped · idle countdown restarted.");}
+ void ScreenSaverSessionChanged(bool locked){
+  screenSaverActivation.SetLocked(locked,GetTickCount64());lastAutoInput=null;
+  StopScreenSaverCore(locked?"Windows session locked.":"Windows session unlocked · idle countdown restarted.");
+ }
+ void ScreenSaverPowerChanged(bool suspended){
+  screenSaverActivation.SetSuspended(suspended,GetTickCount64());lastAutoInput=null;
+  StopScreenSaverCore(suspended?"Windows suspended.":"Windows resumed · idle countdown restarted.");
+ }
+ void ScreenSaverDisplayChanged(object? sender,EventArgs e){
+  Dispatcher.BeginInvoke(new Action(()=>{
+   if(lifecycleClosing||hardwareClosed)return;
+   screenSaverActivation.RestartIdle(GetTickCount64());lastAutoInput=null;
+   StopScreenSaverCore("Display configuration changed · idle countdown restarted.");
+  }));
+ }
  void StartScreenSaverCore(){
   if(screenSaverActive||screenSaverClosing||lifecycleClosing||hardwareClosed)return;
+  if(!screenSaverActivation.CanStart){ScreenSaverStatus.Text="Screensaver unavailable while Windows is locked or suspended.";return;}
   try{
-   if(!ReadLastInput(out _))throw new InvalidOperationException("Windows idle input unavailable.");
+   if(!ReadLastInput(out uint initialInput))throw new InvalidOperationException("Windows idle input unavailable.");
    foreach(var screen in Forms.Screen.AllScreens){
     var window=new Window{Title="BDM Screensaver",WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.Manual,Background=Brushes.Black,Topmost=true,ShowInTaskbar=false,ShowActivated=false,Left=-10000,Top=-10000,Width=1,Height=1};
     if(ScreenSaverMode.SelectedIndex==0){var frame=new SakuraDesktop();screenSaverFrames.Add(frame);window.Content=frame;}
@@ -71,6 +89,7 @@ public partial class MainWindow {
     if(!SetWindowPos(hwnd,new IntPtr(-1),b.X,b.Y,b.Width,b.Height,0x0010|0x0040))throw new InvalidOperationException("Could not position screensaver on "+screen.DeviceName);
    }
    if(screenSaverWindows.Count==0||!ReadLastInput(out saverInput))throw new InvalidOperationException("No screen or input available.");
+   if(initialInput!=saverInput){StopScreenSaverCore("Input detected during activation.");return;}
    screenSaverActive=true;saverBlackout=ScreenSaverBlackout.IsChecked==true;
    screenSaverAnimationTimer.Start();
    bool live=openRgbStreaming||directLampStop!=null||hyperXRgbStop!=null||nollieStop!=null||studioVendorRgbActive||universalStop!=null||liveRgbStop!=null||chromaSession!=null;

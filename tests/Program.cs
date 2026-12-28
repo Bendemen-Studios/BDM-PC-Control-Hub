@@ -272,3 +272,21 @@ Assert(ScreenSaverPolicy.IdleMilliseconds(100, uint.MaxValue-99)==200,"Idle cloc
 Assert(ScreenSaverPolicy.Minutes(1)==5&&ScreenSaverPolicy.Minutes(99)==60,"Idle delay bounds");
 Assert(ScreenSaverPolicy.Color("D4AF37",true)=="000000"&&ScreenSaverPolicy.Color("D4AF37",false)=="D4AF37","Blackout masks color without changing restored frame");
 Console.WriteLine("Screensaver and blackout policy tests passed");
+
+var saverActivation=new ScreenSaverActivation();
+Assert(saverActivation.CanAutoStart(true,false,null,60000,0,0),"Idle interval reached");
+Assert(!saverActivation.CanAutoStart(false,false,null,60000,0,0)&&!saverActivation.CanAutoStart(true,true,null,60000,0,0)&&!saverActivation.CanAutoStart(true,false,0,60000,0,0),"Disabled/fullscreen/duplicate input inhibited");
+saverActivation.SetLocked(true,60000);
+saverActivation.SetSuspended(true,61000);
+saverActivation.SetSuspended(false,120000);
+Assert(!saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,180000,0,0),"Resume must not clear session lock");
+saverActivation.SetLocked(false,180000);
+Assert(saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,239999,0,0)&&saverActivation.CanAutoStart(true,false,null,240000,0,0),"Unlock waits full fresh idle interval");
+Assert(!saverActivation.CanAutoStart(true,false,null,240000,230000,0),"Recent real input also inhibits activation");
+saverActivation.SetSuspended(true,250000);
+saverActivation.SetLocked(true,250001);saverActivation.SetLocked(false,250002);
+Assert(!saverActivation.CanStart,"Unlock must not clear suspend");
+saverActivation.SetSuspended(false,260000);saverActivation.RestartIdle(300000);
+Assert(!saverActivation.CanAutoStart(true,false,null,359999,0,0)&&saverActivation.CanAutoStart(true,false,null,360000,0,0),"Explicit stop or display change postpones auto activation");
+Assert(new ScreenSaverActivation().CanAutoStart(true,false,null,(ulong)uint.MaxValue+60001,uint.MaxValue,0),"Activation supports tick rollover");
+Console.WriteLine("Screensaver session activation tests passed");

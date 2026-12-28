@@ -127,7 +127,7 @@ In **Wallpaper**, choose the built-in black, white and gold Sakura animation or 
 
 ## Screensaver and LED blackout
 
-Enable the Screensaver, set an idle delay and choose Sakura Black / White / Gold or black screen. With LED blackout selected, live, already confirmed RGB sessions send black frames until input returns, then resume prior effects without changing saved profiles. Static one-shot adapters and devices outside BDM control cannot be safely restored automatically. No new hardware ownership is acquired. This is not a Windows lock screen; automatic activation skips fullscreen applications.
+Enable the Screensaver, set an idle delay and choose Sakura Black / White / Gold or black screen. With LED blackout selected, live, already confirmed RGB sessions send black frames until input returns, then resume prior effects without changing saved profiles. Static one-shot adapters and devices outside BDM control cannot be safely restored automatically. No new hardware ownership is acquired. This is not a Windows lock screen; automatic activation skips fullscreen applications and is suspended while Windows is locked or sleeping. Unlock, resume, monitor changes, settings changes and an explicit Stop restart the idle countdown. Input during screensaver window creation cancels activation before the RGB blackout.
 
 ## Updates and troubleshooting
 
