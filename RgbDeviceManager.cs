@@ -20,12 +20,16 @@ public partial class MainWindow {
   return key!=null&&openRgbProfiles.TryGetValue(key,out var p)?p:null;
  }
  void UpdateDeviceInventory(OpenRgbDevice[] devices){
+  bool first=OpenRgbDevices.ItemsSource==null;
   var previous=OpenRgbDevices.SelectedItems.OfType<OpenRgbDevice>().ToArray();
   if(openRgbInventory.Length!=devices.Length||!openRgbInventory.Zip(devices).All(pair=>pair.First.SameDevice(pair.Second))||OpenRgbDevices.ItemsSource==null){
    openRgbInventory=devices;openRgbResults.Clear();OpenRgbDevices.ItemsSource=devices;
    foreach(var d in devices.Where(d=>previous.Any(d.SameDevice)))OpenRgbDevices.SelectedItems.Add(d);
   }
-  ReloadDeviceProfiles();RefreshDeviceDiagnostics();
+  ReloadDeviceProfiles();
+  if(first&&StudioRestoreSelection.IsChecked==true&&openRgbProfileError==null)
+   foreach(var d in devices.Where(d=>SavedDeviceProfile(d)!=null))OpenRgbDevices.SelectedItems.Add(d);
+  RefreshDeviceDiagnostics();
   OpenRgbStatus.Text=$"{devices.Length} discovered; {devices.Count(d=>d.Direct)} direct-mode capable; {devices.Count(d=>SavedDeviceProfile(d)!=null)} saved profiles matched. Select devices and apply, or stop.";
  }
  void RefreshDeviceDiagnostics(){
@@ -54,11 +58,15 @@ public partial class MainWindow {
   return RgbDeviceProfileStore.UniqueKey(d,openRgbInventory)??throw new InvalidOperationException("A unique stable device identity and direct mode are required.");
  }
  void SaveDeviceProfile(object sender,RoutedEventArgs e){
-  try{var key=SelectedProfileKey();var copy=new Dictionary<string,RgbDeviceSettings>(openRgbProfiles){[key]=DeviceSettings(ReadLighting())};RgbDeviceProfileStore.Save(DeviceProfilePath,copy);openRgbProfiles=copy;OpenRgbStatus.Text="Selected device profile saved. Hardware unchanged.";RefreshDeviceDiagnostics();}
+  try{var key=SelectedProfileKey();var d=(OpenRgbDevice)OpenRgbDevices.SelectedItem;
+   int scope=OpenRgbScope.SelectedIndex,index=0;
+   if(scope!=0&&!int.TryParse(OpenRgbIndex.Text,out index))throw new FormatException("Enter a zero-based index.");
+   RgbDeviceProfileStore.Target(d,scope,index);
+   var copy=new Dictionary<string,RgbDeviceSettings>(openRgbProfiles){[key]=DeviceSettings(ReadLighting()) with {Scope=scope,Index=index}};RgbDeviceProfileStore.Save(DeviceProfilePath,copy);openRgbProfiles=copy;OpenRgbStatus.Text="Selected device profile saved. Hardware unchanged.";RefreshDeviceDiagnostics();}
   catch(Exception ex){OpenRgbStatus.Text=ex.Message;}
  }
  void LoadDeviceProfile(object sender,RoutedEventArgs e){
-  try{var key=SelectedProfileKey();if(!openRgbProfiles.TryGetValue(key,out var p))throw new InvalidOperationException("No saved profile for this device.");RgbHex.Text=p.Hex;RgbEffect.SelectedIndex=p.Effect;RgbBrightness.Value=p.Brightness;RgbSpeed.Value=p.Speed;RgbAudioSource.SelectedIndex=p.Source;RgbSensitivity.Value=p.Sensitivity;OpenRgbStatus.Text="Device profile loaded into editor. Hardware unchanged.";}
+  try{var key=SelectedProfileKey();if(!openRgbProfiles.TryGetValue(key,out var p))throw new InvalidOperationException("No saved profile for this device.");RgbHex.Text=p.Hex;RgbEffect.SelectedIndex=p.Effect;RgbBrightness.Value=p.Brightness;RgbSpeed.Value=p.Speed;RgbAudioSource.SelectedIndex=p.Source;RgbSensitivity.Value=p.Sensitivity;OpenRgbScope.SelectedIndex=p.Scope;OpenRgbIndex.Text=p.Index.ToString();OpenRgbStatus.Text="Device profile loaded into editor. Hardware unchanged.";}
   catch(Exception ex){OpenRgbStatus.Text=ex.Message;}
  }
  void RemoveDeviceProfile(object sender,RoutedEventArgs e){

@@ -10,6 +10,7 @@ namespace Bdm;
 // listener started by this session; no LAN connection, remote discovery or firmware commands.
 internal sealed class OpenRgbBackend:IDisposable {
  readonly Process process;
+ internal int ProcessId=>process.Id;
  readonly TcpClient client;
  readonly NetworkStream stream;
  readonly string config;

@@ -58,7 +58,7 @@ public partial class MainWindow {
      try{
       if(!lamp.IsConnected||!lamp.IsEnabled||(hasAvailability&&!lamp.IsAvailable)){status.Add(item.Device.Name+": waiting for Windows permission");continue;}
       for(int i=0;i<item.Indices.Length;i++){
-       var hex=selectedEffect==6?SakuraPattern.Hex(i,item.Indices.Length,stopwatch.Elapsed.TotalSeconds,profile.Speed,profile.Brightness):LiveColor(profile.Hex,selectedEffect==2?1:selectedEffect,profile.Brightness,profile.Speed,stopwatch.Elapsed.TotalSeconds+(selectedEffect==2?i*1000.0/(item.Indices.Length*Math.Max(1,profile.Speed)):0),level);
+       var hex=selectedEffect is 6 or 7?SakuraPattern.Hex(i,item.Indices.Length,stopwatch.Elapsed.TotalSeconds,profile.Speed,profile.Brightness,selectedEffect==7):LiveColor(profile.Hex,selectedEffect==2?1:selectedEffect,profile.Brightness,profile.Speed,stopwatch.Elapsed.TotalSeconds+(selectedEffect==2?i*1000.0/(item.Indices.Length*Math.Max(1,profile.Speed)):0),level);
        var rgb=LightingColor.Rgb(hex);item.Colors[i]=new global::Windows.UI.Color{A=255,R=(byte)rgb[0],G=(byte)rgb[1],B=(byte)rgb[2]};
       }
       lamp.SetColorsForIndices(item.Colors,item.Indices);status.Add(item.Device.Name+": applied ("+item.Indices.Length+" LEDs)");

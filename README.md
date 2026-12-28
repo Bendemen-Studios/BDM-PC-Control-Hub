@@ -48,6 +48,13 @@ On the first normal launch from the standard Program Files installation, the hub
 
 ## RGB lighting
 
+### Unified RGB Studio (RC25.0)
+
+Choose the backend at the top of **Lighting**, then scan, configure targets and apply the shared color/effect from the studio. Scan all enumerates the existing local adapters and offers the separate OpenRGB probe confirmation; WLED uses only a user-provided private address. Chroma and GameSense require their installed vendor services and are not directly enumerated. Stop RGB releases active lighting sessions without cancelling a fan-speed test. Original backend controls remain available for advanced configuration.
+
+The new Sakura Black / White / Gold effect keeps the existing monochrome preset unchanged. Per-LED capable backends animate gold accents; uniform-color backends show a single animated color and static-only adapters still require Static.
+
+
 ### Universal RGB — no separate OpenRGB installation
 
 BDM includes a separate, unmodified OpenRGB 1.1 portable backend and communicates with it via the public SDK. The BDM interface controls it; no separate OpenRGB window or SDK setup is necessary. It uses a session-specific loopback connection, not a LAN server.
@@ -59,7 +66,7 @@ BDM includes a separate, unmodified OpenRGB 1.1 portable backend and communicate
 5. Click **Apply live lighting** and confirm. Change shared lighting settings while it runs for devices without a saved override.
 6. Click **Stop** to release the backend. The last lighting mode or color may remain; restore it using your device's normal controls if necessary.
 
-Supported effects include static color, rainbow, wave, breathing, audio-reactive lighting and Bendemen's black-and-white Sakura pattern. Wave and Sakura use the device's reported LED order; a preview is not proof of physical lighting.
+Supported effects include static color, rainbow, wave, breathing, audio-reactive lighting and Bendemen's black-and-white Sakura pattern and optional gold accents. Wave and Sakura use the device's reported LED order; a preview is not proof of physical lighting.
 
 ### Individual device profiles
 
@@ -69,7 +76,7 @@ Supported effects include static color, rainbow, wave, breathing, audio-reactive
 - The auto-refresh option queries the backend's exposed device list every five seconds while idle after your confirmed scan. Hardware that is not hot-plug detected by OpenRGB may require stopping and rescanning. During streaming, detected device-list changes stop the session instead of silently retargeting writes.
 - The compatibility and diagnostics box distinguishes direct-mode devices, detection-only devices, profile matches and SDK acknowledgements. An acknowledgement is not proof that the LEDs visibly changed.
 
-Profiles are local to the Windows user in `%LOCALAPPDATA%/BDM PC Control Hub/rgb-device-profiles.json`. A changed device location or LED geometry, or missing/ambiguous identity, can prevent matching. In that case use shared lighting or save a new device profile when identity is unique. Profiles are restored after detection, not automatically written to hardware on Windows startup, resume or reconnection. The individual profile manager applies to the bundled OpenRGB backend; other lighting backends retain their existing controls.
+Profiles are local to the Windows user in `%LOCALAPPDATA%/BDM PC Control Hub/rgb-device-profiles.json`. A changed device location or LED geometry, or missing/ambiguous identity, can prevent matching. In that case use shared lighting or save a new device profile when identity is unique. Saved device profiles now include optional zone or LED targets. Matched devices are selected on a fresh scan by default; uncheck automatic selection or saved target restoration to override it. An explicit single-zone or single-LED selection takes priority. Profiles are restored after detection, not automatically written to hardware on Windows startup, resume or reconnection. The individual profile manager applies to the bundled OpenRGB backend; other lighting backends retain their existing controls.
 
 ### Other lighting backends
 

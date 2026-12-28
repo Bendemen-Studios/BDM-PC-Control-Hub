@@ -302,3 +302,5 @@ Wallpaper profiles, Sakura vortex, scoped auto cooling and direct multi-device w
 - [RC24.6 — Native RGB and lighting controls](rc246.md)
 - [RC24.7 — Native RGB Expansion](rc247.md)
 - [RC24.8 — Universal RGB Engine](rc248.md)
+
+- RC25.0 — [Unified RGB Studio](rc250.md): central backend controls, saved device targets and Sakura Gold.

@@ -60,6 +60,7 @@ public partial class MainWindow {
   }catch(Exception ex){VendorFanStatus.Text=ex.Message+" · Verify fan speed in vendor software.";}
   finally{vendorFanStop=null;vendorFanOperation=null;rgbBusy=false;VendorFanCase.IsChecked=false;VendorPwmSync.IsChecked=false;}
  }
+ bool studioVendorRgbActive;
  async void StartVendorRgb(object sender,RoutedEventArgs e){
   if(vendorFanStop!=null||vendorFanScan||rgbBusy||universalStop!=null||wledBusy)return;
   try{
@@ -67,19 +68,19 @@ public partial class MainWindow {
    if(d.Tt?(count<1||count>20):(d.Device.ProductID!=0xa102||d.Device.GetMaxOutputReportLength()!=353||count<1||count>96||zone<0||zone>7))throw new InvalidOperationException("RGB unsupported for this model / LED count.");
    VerifyVendorExclusive();var profile=ReadLighting();if(profile.Effect is 4 or 5)throw new InvalidOperationException("Audio reactive USB streaming is not supported on these hubs yet.");
    if(MessageBox.Show("Confirm exact LED count and zone; disable competing RGB and motherboard ARGB sync. Stop leaves the last frame.","USB RGB",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
-   using var stop=new CancellationTokenSource();vendorFanStop=stop;rgbBusy=true;VendorFanStatus.Text="USB lighting active.";
+   using var stop=new CancellationTokenSource();vendorFanStop=stop;rgbBusy=true;studioVendorRgbActive=true;VendorFanStatus.Text="USB lighting active.";
    vendorFanOperation=Task.Run(()=>{
     var chosen=RecheckVendor(d);using var h=OpenVendorStream(chosen);using var li=chosen.Tt?null:OpenVendorHandle(chosen);
     if(chosen.Tt)TtAck(h,VendorFanPackets.TtInit());var clock=Stopwatch.StartNew();
     do{
      VerifyVendorExclusive();double seconds=clock.Elapsed.TotalSeconds;
-     (byte R,byte G,byte B) Color(int i){var hex=profile.Effect==6?SakuraPattern.Hex(i,count,seconds,profile.Speed,Math.Min(50,profile.Brightness)):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,seconds+(profile.Effect==2?(double)i/count:0),0);var rgb=LightingColor.Rgb(hex);return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);}
+     (byte R,byte G,byte B) Color(int i){var hex=profile.Effect is 6 or 7?SakuraPattern.Hex(i,count,seconds,profile.Speed,Math.Min(50,profile.Brightness),profile.Effect==7):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,seconds+(profile.Effect==2?(double)i/count:0),0);var rgb=LightingColor.Rgb(hex);return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);}
      if(chosen.Tt)TtAck(h,VendorFanPackets.TtRgb(port,count,Color));
      else{var frame=VendorFanPackets.Packet(353,0xe0,(byte)(0x30+zone));for(int i=0;i<count;i++){var c=Color(i);frame[2+3*i]=c.R;frame[3+3*i]=c.B;frame[4+3*i]=c.G;}h.Write(frame,0,frame.Length);LiFeature(li!,VendorFanPackets.Packet(65,0xe0,(byte)(0x10+zone),1,0,0,0));}
     }while(profile.Effect!=0&&!stop.Token.WaitHandle.WaitOne(250));
    });await vendorFanOperation;VendorFanStatus.Text="RGB stopped · last color remains.";
   }catch(Exception ex){VendorFanStatus.Text=ex.Message;}
-  finally{vendorFanStop=null;vendorFanOperation=null;rgbBusy=false;}
+  finally{studioVendorRgbActive=false;vendorFanStop=null;vendorFanOperation=null;rgbBusy=false;}
  }
  void StopVendorFan(object sender,RoutedEventArgs e)=>vendorFanStop?.Cancel();
  void ShutdownVendorFans(){vendorFanStop?.Cancel();try{vendorFanOperation?.Wait(2500);}catch{}}
