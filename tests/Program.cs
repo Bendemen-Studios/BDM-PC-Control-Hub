@@ -212,3 +212,24 @@ try{
  Assert(!File.Exists(Path.Combine(newRoot,"games","game.json")),"Completed migration does not resurrect deleted settings");
 }finally{Directory.Delete(migrationRoot,true);}
 Console.WriteLine("Legacy settings migration tests passed");
+
+var goldFrames=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100,true)).ToArray();
+Assert(goldFrames.Any(c=>c.Substring(0,2)!=c.Substring(4,2)),"Sakura gold has colored accents");
+Assert(goldFrames.Any(c=>c=="000000")&&goldFrames.Any(c=>c.Substring(0,2)==c.Substring(4,2)&&c!="000000"),"Sakura gold keeps black and white");
+Assert(SakuraPattern.Hex(0,1,1,25,0,true)=="000000","Sakura gold brightness zero");
+Assert(RgbDeviceProfileStore.Target(managedDevice,0,0)==((int?)null,(int?)null),"All LEDs target");
+Assert(RgbDeviceProfileStore.Target(managedDevice,1,0)==((int?)0,(int?)null),"Saved zone target");
+Assert(RgbDeviceProfileStore.Target(managedDevice,2,1)==((int?)null,(int?)1),"Saved individual LED target");
+bool invalidScope=false;try{RgbDeviceProfileStore.Target(managedDevice,2,2);}catch(InvalidDataException){invalidScope=true;}
+Assert(invalidScope,"Invalid saved geometry stops writes");
+var scopePath=Path.Combine(Path.GetTempPath(),"bdm-rgb-scope-"+Guid.NewGuid().ToString("N"),"profiles.json");
+try{
+ Directory.CreateDirectory(Path.GetDirectoryName(scopePath)!);
+ File.WriteAllText(scopePath,System.Text.Json.JsonSerializer.Serialize(new {Version=1,Profiles=new Dictionary<string,object>{[managedKey]=new {managedSettings.Hex,managedSettings.Effect,managedSettings.Brightness,managedSettings.Speed,managedSettings.Source,managedSettings.Sensitivity}}}));
+ Assert(RgbDeviceProfileStore.Load(scopePath)[managedKey]==managedSettings,"RC24.9 profile loads with existing effect and all LEDs");
+ var goldProfile=managedSettings with {Effect=7,Scope=2,Index=1};
+ RgbDeviceProfileStore.Save(scopePath,new(){[managedKey]=goldProfile});
+ Assert(RgbDeviceProfileStore.Load(scopePath)[managedKey]==goldProfile,"Gold and scope survive save/load");
+ Assert(!(goldProfile with {Scope=3}).Valid&&!(goldProfile with {Index=-1}).Valid&&!(goldProfile with {Effect=8}).Valid,"Studio profile bounds");
+}finally{Directory.Delete(Path.GetDirectoryName(scopePath)!,true);}
+Console.WriteLine("Unified RGB Studio regression tests passed");

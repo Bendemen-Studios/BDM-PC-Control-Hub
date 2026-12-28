@@ -3,10 +3,16 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 namespace Bdm;
-internal sealed record RgbDeviceSettings(string Hex,int Effect,int Brightness,int Speed,int Source,int Sensitivity){
- internal bool Valid=>Hex!=null&&Regex.IsMatch(Hex,@"\A#[0-9a-fA-F]{6}\z")&&Effect is >=0 and <=6&&Brightness is >=0 and <=100&&Speed is >=1 and <=100&&Source is >=0 and <=6&&Sensitivity is >=1 and <=20;
+internal sealed record RgbDeviceSettings(string Hex,int Effect,int Brightness,int Speed,int Source,int Sensitivity,int Scope=0,int Index=0){
+ internal bool Valid=>Hex!=null&&Regex.IsMatch(Hex,@"\A#[0-9a-fA-F]{6}\z")&&Effect is >=0 and <=7&&Brightness is >=0 and <=100&&Speed is >=1 and <=100&&Source is >=0 and <=6&&Sensitivity is >=1 and <=20&&Scope is >=0 and <=2&&Index is >=0 and <=4095;
 }
 internal static class RgbDeviceProfileStore {
+ internal static (int? Zone,int? Led) Target(OpenRgbDevice d,int scope,int index){
+  if(scope==0)return (null,null);
+  if(scope==1&&index>=0&&index<d.Zones.Length&&d.Zones[index].Count>0)return (index,null);
+  if(scope==2&&index>=0&&index<d.Leds)return (null,index);
+  throw new InvalidDataException("Saved or selected zone/LED is not valid for "+d.Name+".");
+ }
  internal static string? Identity(OpenRgbDevice d){
   if(!d.Direct||d.Leds<=0||(string.IsNullOrWhiteSpace(d.Serial)&&string.IsNullOrWhiteSpace(d.Location)))return null;
   return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {d.Vendor,d.Name,d.Serial,d.Location,d.Leds,d.Zones})));

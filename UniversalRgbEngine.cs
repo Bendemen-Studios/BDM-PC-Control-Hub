@@ -7,7 +7,7 @@ public partial class MainWindow {
  OpenRgbBackend? openRgbBackend;
  bool openRgbOperation;
  bool openRgbStreaming;
- bool OpenRgbConflict()=>VendorProcesses().Any(v=>new[]{"signalrgb","ngenuity","hyperx","synapse","chroma","mystic","ledkeeper","icue","lightingservice","aura","rgbfusion","lghub","l-connect","lconnect","ttrgb","thermaltake","nollie"}.Any(t=>v.Contains(t,StringComparison.OrdinalIgnoreCase)));
+ bool OpenRgbConflict()=>StudioConflicts().Length!=0;
  async void ScanUniversalRgb(object sender,RoutedEventArgs e){
   if(openRgbBackend!=null){await RefreshDeviceInventory();return;}
   if(openRgbStop!=null||rgbBusy||chromaBusy||chromaSession!=null||universalStop!=null||wledBusy||lifecycleClosing)return;
@@ -40,7 +40,9 @@ public partial class MainWindow {
    if(answer!=MessageBoxResult.Yes||openRgbBackend==null||openRgbStop==null||lifecycleClosing)return;
    if(OpenRgbUseProfiles.IsChecked==true&&openRgbProfileError!=null)throw new InvalidOperationException("Saved profiles unavailable. Uncheck saved profiles to use shared lighting.");
    var overrides=targets.ToDictionary(d=>d.Id,d=>OpenRgbUseProfiles.IsChecked==true?SavedDeviceProfile(d):null);
-   var backend=openRgbBackend;var stop=openRgbStop;openRgbStreaming=true;OpenRgbDevices.IsEnabled=false;OpenRgbScope.IsEnabled=false;OpenRgbIndex.IsEnabled=false;OpenRgbUseProfiles.IsEnabled=false;
+   var scopes=targets.ToDictionary(d=>d.Id,d=>zone.HasValue||led.HasValue?(Zone:zone,Led:led):
+    StudioRestoreScope.IsChecked==true&&overrides[d.Id] is { } saved?RgbDeviceProfileStore.Target(d,saved.Scope,saved.Index):(Zone:(int?)null,Led:(int?)null));
+   var backend=openRgbBackend;var stop=openRgbStop;openRgbStreaming=true;OpenRgbDevices.IsEnabled=false;OpenRgbScope.IsEnabled=false;OpenRgbIndex.IsEnabled=false;OpenRgbUseProfiles.IsEnabled=false;StudioRestoreScope.IsEnabled=false;
    try{
     await Task.Run(()=>{var current=backend.Discover();if(targets.Any(target=>!current.Any(target.SameDevice)))throw new InvalidOperationException("Selected device changed.");foreach(var target in targets){stop.Token.ThrowIfCancellationRequested();backend.Enable(target);}},stop.Token);
     var clock=Stopwatch.StartNew();
@@ -53,8 +55,8 @@ public partial class MainWindow {
      try{await Task.Run(()=>{
       foreach(var frame in frames){
        var d=frame.Device;var p=frame.Profile;var reactive=frame.Reactive;
-       stop.Token.ThrowIfCancellationRequested();int count=zone.HasValue?d.Zones[zone.Value].Count:d.Leds;
-       backend.Send(d,zone,led,i=>p.Effect==6?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive));
+       stop.Token.ThrowIfCancellationRequested();var scope=scopes[d.Id];int count=scope.Zone.HasValue?d.Zones[scope.Zone.Value].Count:d.Leds;
+       backend.Send(d,scope.Zone,scope.Led,i=>p.Effect is 6 or 7?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness,p.Effect==7):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive));
        acknowledged.Add(d.Id);
       }
      },stop.Token);}finally{
@@ -63,7 +65,7 @@ public partial class MainWindow {
      OpenRgbStatus.Text=$"SDK acknowledged lighting on {targets.Length} device(s). Verify physically. Stop releases the backend.";
      await Task.Delay(150,stop.Token);
     }
-   }catch{foreach(var d in targets)openRgbResults[d.Id]=openRgbResults.ContainsKey(d.Id)?"Session ended; earlier SDK ACK; last frame may remain":"Session ended; no frame ACK recorded";RefreshDeviceDiagnostics();throw;}finally{openRgbStreaming=false;ReleaseOpenRgb();OpenRgbDevices.IsEnabled=true;OpenRgbScope.IsEnabled=true;OpenRgbIndex.IsEnabled=true;OpenRgbUseProfiles.IsEnabled=true;}
+   }catch{foreach(var d in targets)openRgbResults[d.Id]=openRgbResults.ContainsKey(d.Id)?"Session ended; earlier SDK ACK; last frame may remain":"Session ended; no frame ACK recorded";RefreshDeviceDiagnostics();throw;}finally{openRgbStreaming=false;ReleaseOpenRgb();OpenRgbDevices.IsEnabled=true;OpenRgbScope.IsEnabled=true;OpenRgbIndex.IsEnabled=true;OpenRgbUseProfiles.IsEnabled=true;StudioRestoreScope.IsEnabled=true;}
   }catch(OperationCanceledException){OpenRgbStatus.Text="Stopped; last lighting may remain.";}
   catch(Exception ex){OpenRgbStatus.Text="Stopped: "+ex.Message;}
  }
