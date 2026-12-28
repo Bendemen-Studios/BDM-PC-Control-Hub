@@ -48,7 +48,7 @@ public partial class MainWindow {
     var clock=Stopwatch.StartNew();
     while(!stop.IsCancellationRequested&&!lifecycleClosing){
      if(OpenRgbConflict())throw new InvalidOperationException("Competing RGB controller detected.");
-     LightingProfile profile;try{profile=overrides.Values.All(p=>p!=null)?SharedSettings(overrides.Values.First()!):ReadLighting();}catch(FormatException){OpenRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(150,stop.Token);continue;}
+     LightingProfile profile;try{profile=overrides.Values.All(p=>p!=null)?SharedSettings(overrides.Values.First()!):ReadLiveLighting();}catch(FormatException){OpenRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(150,stop.Token);continue;}
      var t=clock.Elapsed.TotalSeconds;
      var frames=targets.Select(d=>{var p=overrides[d.Id] is { } saved?SharedSettings(saved):profile;return (Device:d,Profile:p,Reactive:ReactiveLevel(p));}).ToArray();
      var acknowledged=new List<uint>();
@@ -56,7 +56,7 @@ public partial class MainWindow {
       foreach(var frame in frames){
        var d=frame.Device;var p=frame.Profile;var reactive=frame.Reactive;
        stop.Token.ThrowIfCancellationRequested();var scope=scopes[d.Id];int count=scope.Zone.HasValue?d.Zones[scope.Zone.Value].Count:d.Leds;
-       backend.Send(d,scope.Zone,scope.Led,i=>p.Effect is 6 or 7?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness,p.Effect==7):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive));
+       backend.Send(d,scope.Zone,scope.Led,i=>ScreenSaverFrameColor(p.Effect is 6 or 7?SakuraPattern.Hex(i,count,t,p.Speed,p.Brightness,true):LiveColor(p.Hex,p.Effect==2?1:p.Effect,p.Brightness,p.Speed,t+(p.Effect==2?i*1000.0/(Math.Max(1,count)*Math.Max(1,p.Speed)):0),reactive)));
        acknowledged.Add(d.Id);
       }
      },stop.Token);}finally{
@@ -69,7 +69,7 @@ public partial class MainWindow {
   }catch(OperationCanceledException){OpenRgbStatus.Text="Stopped; last lighting may remain.";}
   catch(Exception ex){OpenRgbStatus.Text="Stopped: "+ex.Message;}
  }
- void OpenRgbSelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(OpenRgbSelection==null||OpenRgbDevices==null)return;if(OpenRgbDevices.SelectedItems.Count==1&&OpenRgbDevices.SelectedItem is OpenRgbDevice d)OpenRgbSelection.Text="LED indices: 0–"+Math.Max(0,d.Leds-1)+" | Zones: "+string.Join(" · ",d.Zones.Select((z,i)=>$"{i}: {z.Name} ({z.Count} LEDs)"));else OpenRgbSelection.Text="Select one device to inspect zone indices."; }
+ void OpenRgbSelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(OpenRgbSelection==null||OpenRgbDevices==null)return;if(OpenRgbDevices.SelectedItems.Count==1&&OpenRgbDevices.SelectedItem is OpenRgbDevice d)OpenRgbSelection.Text="LED indices: 0–"+Math.Max(0,d.Leds-1)+" | Zones: "+string.Join(" · ",d.Zones.Select((z,i)=>$"{i}: {z.Name} ({z.Count} LEDs)"));else OpenRgbSelection.Text="Select one device to inspect zone indices.";PersistOpenRgbSelection(); }
  void StopUniversalRgb(object sender,RoutedEventArgs e){CancelUniversalRgb();OpenRgbStatus.Text="Stopping bundled backend; last lighting may remain.";}
  async Task ShutdownUniversalRgb(){CancelUniversalRgb();for(int i=0;i<60&&openRgbStop!=null;i++)await Task.Delay(100);}
  void CancelUniversalRgb(){openRgbStop?.Cancel();if(!openRgbOperation&&!openRgbStreaming&&openRgbStop!=null)ReleaseOpenRgb();}

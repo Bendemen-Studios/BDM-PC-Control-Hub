@@ -118,9 +118,9 @@ Assert(g2Reports.Length==2&&g2Reports[0][1]==0x40&&g2Reports[0][2]==19&&g2Report
 var n2Reports=NolliePackets.Gen2(16,g2,true,(ch,led)=>(255,255,255)).ToArray();
 Assert(n2Reports.Length==2&&n2Reports[0][1]==3&&n2Reports[1][1]==12&&n2Reports[1][2]==1,"Nollie16 NOS2 remap and marker");
 
-var sakura=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100)).ToArray();
+var sakura=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100,false)).ToArray();
 Assert(sakura.All(x=>x[..2]==x[2..4]&&x[..2]==x[4..])&&sakura.Contains("000000")&&sakura.Any(x=>x!="000000"),"Sakura monochrome petals and black background");
-Assert(SakuraPattern.Hex(0,1,0,25,0)=="000000"&&!sakura.SequenceEqual(Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,3,25,100))),"Sakura motion and brightness");
+Assert(SakuraPattern.Hex(0,1,0,25,0)=="000000"&&!sakura.SequenceEqual(Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,3,25,100,false))),"Sakura motion and brightness");
 var tt=VendorFanPackets.TtRgb(1,1,_=>(255,128,64));
 Assert(tt.Length==65&&tt[4]==0x18&&tt[5]==128&&tt[6]==255&&tt[7]==64,"Thermaltake GRB packet");
 var sample=VendorFanPackets.Packet(65,0,0x33,0x51,1,0,45,0xdc,0x05);
@@ -251,3 +251,42 @@ Assert(futureStartup.CanStartFanControl(false,true,false)&&!futureStartup.CanSta
 Assert(JsonSerializer.Deserialize<StartupServicesOptions>(JsonSerializer.Serialize(futureStartup))==futureStartup&&futureStartup.SafeFanScope==1,"Startup options persist");
 Assert((futureStartup with {FanScope=99}).SafeFanScope==0&&!(futureStartup with {FanScope=99}).CanStartFanControl(false,true,false),"Invalid saved fan scope prevents startup writes");
 Console.WriteLine("Startup service settings tests passed");
+
+var autosavePath=Path.Combine(Path.GetTempPath(),"bdm-settings-"+Guid.NewGuid().ToString("N"),"ui.json");
+try{
+ Assert(SettingsFile.ReadPreferences(autosavePath).Count==0,"Missing UI preferences");
+ SettingsFile.Write(autosavePath,new Dictionary<string,string>{{"StudioBackend","2"},{"OpenRgbAutoRefresh","False"}});
+ var data=SettingsFile.ReadPreferences(autosavePath);
+ Assert(data["StudioBackend"]=="2"&&data["OpenRgbAutoRefresh"]=="False","UI choices persist atomically");
+ data["StudioBackend"]="7";SettingsFile.Write(autosavePath,data);
+ Assert(SettingsFile.ReadPreferences(autosavePath)["StudioBackend"]=="7"&&Directory.GetFiles(Path.GetDirectoryName(autosavePath)!).Length==1,"Updated choice and no temporary files");
+ File.WriteAllText(autosavePath,JsonSerializer.Serialize(new Dictionary<string,string>{{"bad",new string('x',4097)}}));
+ bool invalidPreference=false;try{SettingsFile.ReadPreferences(autosavePath);}catch(InvalidDataException){invalidPreference=true;}
+ Assert(invalidPreference,"Oversized preference rejected");
+}finally{Directory.Delete(Path.GetDirectoryName(autosavePath)!,true);}
+Console.WriteLine("Immediate settings persistence tests passed");
+
+Assert(SakuraPattern.CanonicalEffect(6)==6&&SakuraPattern.CanonicalEffect(7)==6,"Both saved Sakura effects restore to gold");
+Assert(Enumerable.Range(0,96).Any(i=>{var c=SakuraPattern.Hex(i,96,0,25,100);return c[..2]!=c[4..];}),"Default Sakura has gold");
+Assert(ScreenSaverPolicy.IdleMilliseconds(100, uint.MaxValue-99)==200,"Idle clock rollover");
+Assert(ScreenSaverPolicy.Minutes(1)==5&&ScreenSaverPolicy.Minutes(99)==60,"Idle delay bounds");
+Assert(ScreenSaverPolicy.Color("D4AF37",true)=="000000"&&ScreenSaverPolicy.Color("D4AF37",false)=="D4AF37","Blackout masks color without changing restored frame");
+Console.WriteLine("Screensaver and blackout policy tests passed");
+
+var saverActivation=new ScreenSaverActivation();
+Assert(saverActivation.CanAutoStart(true,false,null,60000,0,0),"Idle interval reached");
+Assert(!saverActivation.CanAutoStart(false,false,null,60000,0,0)&&!saverActivation.CanAutoStart(true,true,null,60000,0,0)&&!saverActivation.CanAutoStart(true,false,0,60000,0,0),"Disabled/fullscreen/duplicate input inhibited");
+saverActivation.SetLocked(true,60000);
+saverActivation.SetSuspended(true,61000);
+saverActivation.SetSuspended(false,120000);
+Assert(!saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,180000,0,0),"Resume must not clear session lock");
+saverActivation.SetLocked(false,180000);
+Assert(saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,239999,0,0)&&saverActivation.CanAutoStart(true,false,null,240000,0,0),"Unlock waits full fresh idle interval");
+Assert(!saverActivation.CanAutoStart(true,false,null,240000,230000,0),"Recent real input also inhibits activation");
+saverActivation.SetSuspended(true,250000);
+saverActivation.SetLocked(true,250001);saverActivation.SetLocked(false,250002);
+Assert(!saverActivation.CanStart,"Unlock must not clear suspend");
+saverActivation.SetSuspended(false,260000);saverActivation.RestartIdle(300000);
+Assert(!saverActivation.CanAutoStart(true,false,null,359999,0,0)&&saverActivation.CanAutoStart(true,false,null,360000,0,0),"Explicit stop or display change postpones auto activation");
+Assert(new ScreenSaverActivation().CanAutoStart(true,false,null,(ulong)uint.MaxValue+60001,uint.MaxValue,0),"Activation supports tick rollover");
+Console.WriteLine("Screensaver session activation tests passed");

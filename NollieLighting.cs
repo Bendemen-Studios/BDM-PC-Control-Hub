@@ -51,12 +51,12 @@ public partial class MainWindow {
     var clock=Stopwatch.StartNew();var initialVendors=VendorProcesses().ToHashSet(StringComparer.OrdinalIgnoreCase);
     while(!stop.IsCancellationRequested&&!hardwareClosed){
      if(VendorProcesses().Any(v=>!initialVendors.Contains(v)))throw new InvalidOperationException("New competing RGB software.");
-     LightingProfile profile;try{profile=ReadLighting();}catch(FormatException){NollieStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(200,stop.Token);continue;}double reactive=ReactiveLevel(profile),time=clock.Elapsed.TotalSeconds;
+     LightingProfile profile;try{profile=ReadLiveLighting();}catch(FormatException){NollieStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(200,stop.Token);continue;}double reactive=ReactiveLevel(profile),time=clock.Elapsed.TotalSeconds;
      var handle=stream!;
      await Task.Run(()=>{
       (byte R,byte G,byte B) Color(int ch,int l){
        double phase=profile.Effect==2?l/(double)Math.Max(1,counts[ch])*1000/Math.Max(1,profile.Speed):0;
-       var rgb=LightingColor.Rgb(profile.Effect is 6 or 7?SakuraPattern.Hex(l,counts[ch],time+ch*0.37,profile.Speed,Math.Min(50,profile.Brightness),profile.Effect==7):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,time+phase,reactive));
+       var rgb=LightingColor.Rgb(ScreenSaverFrameColor(profile.Effect is 6 or 7?SakuraPattern.Hex(l,counts[ch],time+ch*0.37,profile.Speed,Math.Min(50,profile.Brightness),true):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,Math.Min(50,profile.Brightness),profile.Speed,time+phase,reactive)));
        return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);
       }
       var reports=chosen.Channels>=16?NolliePackets.Gen2(chosen.Channels,counts,chosen.Device.VendorID==0x16D5,Color):NolliePackets.Gen1(chosen.Channels,chosen.Capacity,counts,Color);

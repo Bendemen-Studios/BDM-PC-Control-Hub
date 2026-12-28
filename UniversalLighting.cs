@@ -23,9 +23,9 @@ public partial class MainWindow {
    while(!stop.IsCancellationRequested&&!liveRgbClosing){
     if(VendorProcesses().Any(v=>!vendors.Contains(v)))throw new InvalidOperationException("New vendor controller detected; stopped.");
     if(w&&(address!=lightingAddress||listing!=RgbDevices.Text.Trim()))throw new InvalidOperationException("WLED selection changed.");
-    try{profile=ReadLighting();}catch(FormatException){SyncStatus.Text="Enter #RRGGBB; previous color held.";await Task.Delay(500,stop.Token);continue;}
+    try{profile=ReadLiveLighting();}catch(FormatException){SyncStatus.Text="Enter #RRGGBB; previous color held.";await Task.Delay(500,stop.Token);continue;}
     if(profile.Effect==2)throw new InvalidOperationException("Wave requires a per-LED backend.");
-    var hex=LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile));
+    var hex=ScreenSaverFrameColor(LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile)));
     if(w){await RunLightingCommand("--device","0","--mode","static","--color",hex);}
     stop.Token.ThrowIfCancellationRequested();
     if(c){while(chromaBusy){await Task.Delay(50,stop.Token);}var session=chromaSession??throw new InvalidOperationException("Chroma session lost.");chromaBusy=true;try{int color=LightingColor.Chroma(hex);await ChromaRequest(HttpMethod.Put,new Uri(session,"mouse"),new {effect="CHROMA_STATIC",param=new {color}});}finally{chromaBusy=false;}}
