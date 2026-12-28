@@ -69,7 +69,7 @@ public partial class MainWindow {
   }catch(OperationCanceledException){OpenRgbStatus.Text="Stopped; last lighting may remain.";}
   catch(Exception ex){OpenRgbStatus.Text="Stopped: "+ex.Message;}
  }
- void OpenRgbSelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(OpenRgbSelection==null||OpenRgbDevices==null)return;if(OpenRgbDevices.SelectedItems.Count==1&&OpenRgbDevices.SelectedItem is OpenRgbDevice d)OpenRgbSelection.Text="LED indices: 0–"+Math.Max(0,d.Leds-1)+" | Zones: "+string.Join(" · ",d.Zones.Select((z,i)=>$"{i}: {z.Name} ({z.Count} LEDs)"));else OpenRgbSelection.Text="Select one device to inspect zone indices."; }
+ void OpenRgbSelectionChanged(object sender,System.Windows.Controls.SelectionChangedEventArgs e){if(OpenRgbSelection==null||OpenRgbDevices==null)return;if(OpenRgbDevices.SelectedItems.Count==1&&OpenRgbDevices.SelectedItem is OpenRgbDevice d)OpenRgbSelection.Text="LED indices: 0–"+Math.Max(0,d.Leds-1)+" | Zones: "+string.Join(" · ",d.Zones.Select((z,i)=>$"{i}: {z.Name} ({z.Count} LEDs)"));else OpenRgbSelection.Text="Select one device to inspect zone indices.";PersistOpenRgbSelection(); }
  void StopUniversalRgb(object sender,RoutedEventArgs e){CancelUniversalRgb();OpenRgbStatus.Text="Stopping bundled backend; last lighting may remain.";}
  async Task ShutdownUniversalRgb(){CancelUniversalRgb();for(int i=0;i<60&&openRgbStop!=null;i++)await Task.Delay(100);}
  void CancelUniversalRgb(){openRgbStop?.Cancel();if(!openRgbOperation&&!openRgbStreaming&&openRgbStop!=null)ReleaseOpenRgb();}

@@ -251,3 +251,17 @@ Assert(futureStartup.CanStartFanControl(false,true,false)&&!futureStartup.CanSta
 Assert(JsonSerializer.Deserialize<StartupServicesOptions>(JsonSerializer.Serialize(futureStartup))==futureStartup&&futureStartup.SafeFanScope==1,"Startup options persist");
 Assert((futureStartup with {FanScope=99}).SafeFanScope==0&&!(futureStartup with {FanScope=99}).CanStartFanControl(false,true,false),"Invalid saved fan scope prevents startup writes");
 Console.WriteLine("Startup service settings tests passed");
+
+var autosavePath=Path.Combine(Path.GetTempPath(),"bdm-settings-"+Guid.NewGuid().ToString("N"),"ui.json");
+try{
+ Assert(SettingsFile.ReadPreferences(autosavePath).Count==0,"Missing UI preferences");
+ SettingsFile.Write(autosavePath,new Dictionary<string,string>{{"StudioBackend","2"},{"OpenRgbAutoRefresh","False"}});
+ var data=SettingsFile.ReadPreferences(autosavePath);
+ Assert(data["StudioBackend"]=="2"&&data["OpenRgbAutoRefresh"]=="False","UI choices persist atomically");
+ data["StudioBackend"]="7";SettingsFile.Write(autosavePath,data);
+ Assert(SettingsFile.ReadPreferences(autosavePath)["StudioBackend"]=="7"&&Directory.GetFiles(Path.GetDirectoryName(autosavePath)!).Length==1,"Updated choice and no temporary files");
+ File.WriteAllText(autosavePath,JsonSerializer.Serialize(new Dictionary<string,string>{{"bad",new string('x',4097)}}));
+ bool invalidPreference=false;try{SettingsFile.ReadPreferences(autosavePath);}catch(InvalidDataException){invalidPreference=true;}
+ Assert(invalidPreference,"Oversized preference rejected");
+}finally{Directory.Delete(Path.GetDirectoryName(autosavePath)!,true);}
+Console.WriteLine("Immediate settings persistence tests passed");
