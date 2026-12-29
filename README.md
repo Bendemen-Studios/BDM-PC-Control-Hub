@@ -20,6 +20,8 @@ BDM brings compatible PC hardware and gaming controls together in its own interf
 | Wallpaper & LCD | Use a silent animated wallpaper, black, white and gold Sakura animation, or show local media/dashboard content on a secondary Windows display. |
 | Updates | Check official GitHub releases, download and verify updates, and install after confirmation. |
 
+SignalRGB users can use the optional [SignalRGB Bridge (Free / Pro) guide](docs/rc2510.md) alongside the existing native and OpenRGB options.
+
 ## Install
 
 1. Open [GitHub Releases](https://github.com/Bendemen-Studios/BDM-PC-Control-Hub/releases).

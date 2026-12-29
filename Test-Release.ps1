@@ -2,7 +2,7 @@
 param([switch]$BuildInstaller)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $PSScriptRoot
-$results=[ordered]@{Version='1.0.0-rc.25.0.5'; UTC=[DateTime]::UtcNow.ToString('o'); Build='Not run'; Installer='Not run'; Manifest='Not run'; AudioPlayback='Manual test required'; Hardware='Manual test required'; UpdateRecovery='Manual test required'; StableReady=$false}
+$results=[ordered]@{Version='1.0.0-rc.25.1.0'; UTC=[DateTime]::UtcNow.ToString('o'); Build='Not run'; Installer='Not run'; Manifest='Not run'; AudioPlayback='Manual test required'; Hardware='Manual test required'; UpdateRecovery='Manual test required'; StableReady=$false}
 try {
  & dotnet build .\BdmAudioMixer.csproj -c Release -r win-x64
  if($LASTEXITCODE -ne 0){throw 'Compilation failed'}

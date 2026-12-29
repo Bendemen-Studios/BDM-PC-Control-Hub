@@ -15,7 +15,7 @@ public partial class MainWindow {
   }catch(InvalidOperationException){}catch(System.ComponentModel.Win32Exception){}}
   return found.OrderBy(x=>x).ToArray();
  }
- int StudioChoice=>StudioBackend.SelectedIndex;
+ int StudioChoice=>SignalRgbApi.ResolveEngine(StudioBackend.SelectedIndex,SignalRunning());
  void StudioBackendChanged(object sender,SelectionChangedEventArgs e)=>UpdateStudioBackend();
  void UpdateStudioBackend(){
   if(StudioStatus==null||StudioHelp==null)return;
@@ -30,9 +30,10 @@ public partial class MainWindow {
    6=>"Private LAN WLED; enter its address and scan. Uniform primary-segment effects.",
    7=>"Supported USB fan hubs; configure the existing port, LED count and zone. RGB only.",
    8=>"Configure the event effect in SteelSeries GG. This sends an activity value, not direct RGB.",
+   9=>"SignalRGB controls devices globally; apply an installed effect. Optional Pro enables REST controls.",
    _=>"Choose a backend."
   };
-  TextBlock? status=choice switch{0=>OpenRgbStatus,1=>DirectLampStatus,2=>SyncStatus,3=>NativeViperRgbStatus,4=>HyperXRgbStatus,5=>NollieStatus,6=>SyncStatus,7=>VendorFanStatus,8=>VendorStatus,_=>null};
+  TextBlock? status=choice switch{0=>OpenRgbStatus,1=>DirectLampStatus,2=>SyncStatus,3=>NativeViperRgbStatus,4=>HyperXRgbStatus,5=>NollieStatus,6=>SyncStatus,7=>VendorFanStatus,8=>VendorStatus,9=>SignalStatus,_=>null};
   if(status!=null)StudioStatus.SetBinding(TextBlock.TextProperty,new Binding("Text"){Source=status,Mode=BindingMode.OneWay});
  }
  void StudioLoaded(object sender,RoutedEventArgs e)=>UpdateStudioBackend();
@@ -48,6 +49,7 @@ public partial class MainWindow {
    case 6:DiscoverRgb(sender,e);break;
    case 7:ScanVendorFans(sender,e);break;
    case 8:StudioCheckConflicts(sender,e);break; // Registration remains explicit.
+   case 9:DetectSignalRgb(sender,e);break;
   }
  }
  void StudioScanAll(object sender,RoutedEventArgs e){
@@ -55,12 +57,12 @@ public partial class MainWindow {
   ScanAllRgb(sender,e);StudioCheckConflicts(sender,e);
   // WLED requires a user-provided address; no LAN sweep.
   // OpenRGB's bus probing remains behind its existing confirmation.
-  if(!rgbBusy&&!chromaBusy&&chromaSession==null&&universalStop==null&&!wledBusy)ScanUniversalRgb(sender,e);
+  if(!SignalRunning()&&!rgbBusy&&!chromaBusy&&chromaSession==null&&universalStop==null&&!wledBusy)ScanUniversalRgb(sender,e);
  }
  void StudioConfigure(object sender,RoutedEventArgs e){
   FrameworkElement target=StudioChoice switch{
    0=>StudioOpenRgbAnchor,1=>DirectLampDevices,2=>SyncChroma,3=>StudioViperAnchor,
-   4=>StudioHyperXAnchor,5=>StudioNollieAnchor,6=>StudioWledAnchor,7=>StudioFanAnchor,8=>StudioGameSenseAnchor,_=>StudioBackend
+   4=>StudioHyperXAnchor,5=>StudioNollieAnchor,6=>StudioWledAnchor,7=>StudioFanAnchor,8=>StudioGameSenseAnchor,9=>SignalAnchor,_=>StudioBackend
   };
   // Cooling bridge uses the same controls, not a second potentially conflicting configuration.
   for(DependencyObject? p=target;p!=null;p=LogicalTreeHelper.GetParent(p)){
@@ -71,6 +73,8 @@ public partial class MainWindow {
  }
  void StudioApply(object sender,RoutedEventArgs e){
   if(lifecycleClosing)return;
+  if(StudioChoice==9){StartSignalRgb(sender,e);return;}
+  if(SignalRunning()){StudioConflictStatus.Text="Close SignalRGB before applying another RGB engine.";return;}
   if(StudioChoice!=0&&(rgbBusy||chromaBusy||chromaSession!=null||universalStop!=null||wledBusy)){
    StudioConflictStatus.Text="Stop the active RGB backend first; no additional write started.";return;
   }
@@ -88,6 +92,7 @@ public partial class MainWindow {
   }
  }
  void StudioStop(object sender,RoutedEventArgs e){
+  if(signalSession){StopSignalRgb(sender,e);return;}
   CancelUniversalRgb();directLampStop?.Cancel();hyperXRgbStop?.Cancel();nollieStop?.Cancel();
   universalStop?.Cancel();liveRgbStop?.Cancel();
   if(studioVendorRgbActive)vendorFanStop?.Cancel(); // Never cancel a cooling boost here.

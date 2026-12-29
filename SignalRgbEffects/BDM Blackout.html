@@ -1,0 +1,8 @@
+<!doctype html>
+<html><head><title>BDM Blackout</title><meta description="Black canvas for BDM screensaver."/><meta publisher="Bendemen"/></head>
+<body style="margin:0;padding:0"><canvas id="exCanvas" width="320" height="200"></canvas></body>
+<script>
+const ctx=document.getElementById("exCanvas").getContext("2d");
+function draw(){ctx.fillStyle="#000000";ctx.fillRect(0,0,320,200);requestAnimationFrame(draw);}
+requestAnimationFrame(draw);
+</script></html>

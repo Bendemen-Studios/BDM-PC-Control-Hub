@@ -7,6 +7,7 @@ public partial class MainWindow {
  bool liveRgbClosing;
  async void StartLiveRgb(object sender,RoutedEventArgs e)=>await RunLiveRgb(false);
  async Task RunLiveRgb(bool automatic){
+  if(SignalRunning()){RgbStatus.Text="Close SignalRGB first.";return;}
   if(rgbBusy||universalStop!=null||wledBusy)return;
   rgbBusy=true; RgbApply.IsEnabled=false; RgbDiscover.IsEnabled=false; RgbLiveStart.IsEnabled=false;
   try{
@@ -21,6 +22,7 @@ public partial class MainWindow {
    if(liveRgbClosing || (automatic && !AutoReservationValid(indices)))return;
    var initialVendors=VendorProcesses().ToHashSet(StringComparer.OrdinalIgnoreCase); using var stop=new CancellationTokenSource();liveRgbStop=stop;var clock=Stopwatch.StartNew();
    while(!stop.IsCancellationRequested&&!liveRgbClosing){
+    if(SignalRunning())throw new InvalidOperationException("SignalRGB started; stopping live RGB.");
     if(RgbExclusive.IsChecked!=true||(automatic&&!AutoReservationValid(indices))||VendorProcesses().Any(v=>!initialVendors.Contains(v)))throw new InvalidOperationException("Control permission changed or new vendor process detected; stopped.");
     var current=await RunLightingCommand("--list-devices");
     if(current.Trim()!=listing.Trim())throw new InvalidOperationException("Device listing changed; stopped.");

@@ -91,14 +91,14 @@ public partial class MainWindow {
    if(screenSaverWindows.Count==0||!ReadLastInput(out saverInput))throw new InvalidOperationException("No screen or input available.");
    if(initialInput!=saverInput){StopScreenSaverCore("Input detected during activation.");return;}
    screenSaverActive=true;saverBlackout=ScreenSaverBlackout.IsChecked==true;
-   screenSaverAnimationTimer.Start();
-   bool live=openRgbStreaming||directLampStop!=null||hyperXRgbStop!=null||nollieStop!=null||studioVendorRgbActive||universalStop!=null||liveRgbStop!=null||chromaSession!=null;
+   screenSaverAnimationTimer.Start();SignalScreenSaverChanged();
+   bool live=signalSession||openRgbStreaming||directLampStop!=null||hyperXRgbStop!=null||nollieStop!=null||studioVendorRgbActive||universalStop!=null||liveRgbStop!=null||chromaSession!=null;
    ScreenSaverStatus.Text=saverBlackout?(live?"Screensaver active · live RGB blackout requested.":"Screensaver active · no live RGB sessions detected."):"Screensaver active.";
   }catch(Exception ex){StopScreenSaverCore("Screensaver failed: "+ex.Message);}
  }
  void StopScreenSaverCore(string status){
   if(screenSaverClosing)return;
-  screenSaverClosing=true;saverBlackout=false;screenSaverActive=false;screenSaverAnimationTimer.Stop();
+  screenSaverClosing=true;saverBlackout=false;screenSaverActive=false;screenSaverAnimationTimer.Stop();SignalScreenSaverChanged();
   try{foreach(var window in screenSaverWindows.ToArray())try{window.Close();}catch{}screenSaverWindows.Clear();screenSaverFrames.Clear();}
   finally{screenSaverClosing=false;if(ScreenSaverStatus!=null)ScreenSaverStatus.Text=status;}
  }

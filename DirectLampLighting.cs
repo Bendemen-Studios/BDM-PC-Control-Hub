@@ -25,6 +25,7 @@ public partial class MainWindow {
  async void StartDirectBlack(object sender,RoutedEventArgs e){RgbHex.Text="#000000";RgbEffect.SelectedIndex=0;await StartDirectEffect();}
  async void StartDirectSelected(object sender,RoutedEventArgs e)=>await StartDirectEffect();
  async Task StartDirectEffect(){
+  if(SignalRunning()){DirectLampStatus.Text="Close SignalRGB first.";return;}
   if(directLampStop!=null){DirectLampStatus.Text="Updating active Windows RGB.";return;}
   if(directLampScan||rgbBusy||universalStop!=null||wledBusy||chromaBusy||chromaSession!=null){DirectLampStatus.Text="Stop active lighting before applying a new backend.";return;}
   if(DirectLampDevices.Items.Count==0)await DiscoverDirectLamps();
@@ -50,6 +51,7 @@ public partial class MainWindow {
    var stopwatch=Stopwatch.StartNew();
    var delay=TimeSpan.FromMilliseconds(Math.Max(100,lamps.Max(x=>x.Lamp.MinUpdateInterval.TotalMilliseconds)));
    while(!stop.IsCancellationRequested&&!hardwareClosed){
+    if(SignalRunning())throw new InvalidOperationException("SignalRGB started; Windows RGB released.");
     LightingProfile profile;try{profile=ReadLiveLighting();}catch(FormatException){DirectLampStatus.Text="Enter #RRGGBB; previous color held.";await Task.Delay(delay,stop.Token);continue;}
     int selectedEffect=profile.Effect;var level=ReactiveLevel(profile);
     var status=new List<string>(failures);

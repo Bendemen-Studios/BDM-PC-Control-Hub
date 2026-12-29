@@ -6,6 +6,7 @@ namespace Bdm;
 public partial class MainWindow {
  CancellationTokenSource? universalStop;
  async void StartUniversalSync(object sender,RoutedEventArgs e){
+  if(SignalRunning()){SyncStatus.Text="Close SignalRGB first.";return;}
   if(universalStop!=null||rgbBusy||wledBusy||chromaBusy||chromaSession!=null)return;
   bool w=SyncWled.IsChecked==true,c=SyncChroma.IsChecked==true;
   if(!w&&!c){SyncStatus.Text="Select an output.";return;}
@@ -21,6 +22,7 @@ public partial class MainWindow {
    if(c){using var body=ChromaJson(new {title="BDM PC Control Hub",description="Synchronized mouse lighting",author=new {name="Bendemen",contact="info@bendemen.nl"},device_supported=new[]{"mouse"},category="application"});using var response=await chromaHttp.PostAsync("http://localhost:54235/razer/chromasdk",body);response.EnsureSuccessStatusCode();using var doc=JsonDocument.Parse(await response.Content.ReadAsStringAsync());chromaSession=ValidateChromaUri(doc.RootElement.GetProperty("uri").GetString());chromaHeartbeat.Tick-=ChromaTick;chromaHeartbeat.Tick+=ChromaTick;chromaHeartbeat.Start();}
    var clock=Stopwatch.StartNew();
    while(!stop.IsCancellationRequested&&!liveRgbClosing){
+    if(SignalRunning())throw new InvalidOperationException("SignalRGB started; stopping shared lighting.");
     if(VendorProcesses().Any(v=>!vendors.Contains(v)))throw new InvalidOperationException("New vendor controller detected; stopped.");
     if(w&&(address!=lightingAddress||listing!=RgbDevices.Text.Trim()))throw new InvalidOperationException("WLED selection changed.");
     try{profile=ReadLiveLighting();}catch(FormatException){SyncStatus.Text="Enter #RRGGBB; previous color held.";await Task.Delay(500,stop.Token);continue;}

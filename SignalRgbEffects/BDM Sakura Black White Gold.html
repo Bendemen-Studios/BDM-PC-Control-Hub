@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><title>BDM Sakura Black White Gold</title><meta description="White and gold drifting petals on black."/><meta publisher="Bendemen"/><meta property="speed" label="Speed" type="number" min="1" max="100" default="25"/></head>
+<body style="margin:0;padding:0"><canvas id="exCanvas" width="320" height="200"></canvas></body>
+<script>
+const ctx=document.getElementById("exCanvas").getContext("2d");
+let t=0,last=0;
+function draw(now){
+ t+=Math.min(50,last?now-last:16)/1000*(typeof speed==="number"?speed:25)/25;last=now;
+ ctx.fillStyle="#000000";ctx.fillRect(0,0,320,200);
+ for(let i=0;i<36;i++){
+ const x=((i*47+t*(9+i%9))%340)-10,y=((i*71+t*(12+i%7))%220)-10;
+ ctx.save();ctx.translate(x,y);ctx.rotate(i+t*.4);ctx.fillStyle=i%4===0?"#D4AF37":"#FFFFFF";
+ ctx.globalAlpha=.35+.65*(.5+.5*Math.sin(i+t));ctx.beginPath();ctx.ellipse(0,0,5+i%4,2+i%3,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script></html>
