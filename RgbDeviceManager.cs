@@ -8,6 +8,10 @@ public partial class MainWindow {
  Dictionary<string,RgbDeviceSettings> openRgbProfiles=new();
  readonly Dictionary<uint,string> openRgbResults=new();
  string? openRgbProfileError;
+ bool restoringOpenRgbSelection;
+ string OpenRgbSelectionPath=>Path.Combine(Path.GetDirectoryName(settings)!,"openrgb-selection.json");
+ string[]? SavedOpenRgbSelection(){try{return File.Exists(OpenRgbSelectionPath)?System.Text.Json.JsonSerializer.Deserialize<string[]>(File.ReadAllText(OpenRgbSelectionPath)):null;}catch(Exception ex){OpenRgbStatus.Text="Saved selection unavailable: "+ex.Message;return null;}}
+ void SaveOpenRgbSelection(){if(!CanSavePreferences||restoringOpenRgbSelection||OpenRgbDevices.ItemsSource==null)return;try{var keys=OpenRgbDevices.SelectedItems.OfType<OpenRgbDevice>().Select(d=>RgbDeviceProfileStore.UniqueKey(d,openRgbInventory)).OfType<string>().Distinct().ToArray();WritePreferences(OpenRgbSelectionPath,keys);}catch(Exception ex){OpenRgbStatus.Text="Selection could not be saved: "+ex.Message;}}
  string DeviceProfilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BDM PC Control Hub","rgb-device-profiles.json");
  static RgbDeviceSettings DeviceSettings(LightingProfile p)=>new(p.Hex,p.Effect,p.Brightness,p.Speed,p.Source,p.Sensitivity);
  static LightingProfile SharedSettings(RgbDeviceSettings p)=>new(p.Hex,p.Effect,p.Brightness,p.Speed,p.Source,p.Sensitivity);
@@ -20,6 +24,7 @@ public partial class MainWindow {
   return key!=null&&openRgbProfiles.TryGetValue(key,out var p)?p:null;
  }
  void UpdateDeviceInventory(OpenRgbDevice[] devices){
+  restoringOpenRgbSelection=true;try{
   bool first=OpenRgbDevices.ItemsSource==null;
   var previous=OpenRgbDevices.SelectedItems.OfType<OpenRgbDevice>().ToArray();
   if(openRgbInventory.Length!=devices.Length||!openRgbInventory.Zip(devices).All(pair=>pair.First.SameDevice(pair.Second))||OpenRgbDevices.ItemsSource==null){
@@ -27,10 +32,14 @@ public partial class MainWindow {
    foreach(var d in devices.Where(d=>previous.Any(d.SameDevice)))OpenRgbDevices.SelectedItems.Add(d);
   }
   ReloadDeviceProfiles();
-  if(first&&StudioRestoreSelection.IsChecked==true&&openRgbProfileError==null)
-   foreach(var d in devices.Where(d=>SavedDeviceProfile(d)!=null))OpenRgbDevices.SelectedItems.Add(d);
+  if(StudioRestoreSelection.IsChecked==true){
+   var saved=SavedOpenRgbSelection();
+   if(saved!=null){foreach(var d in openRgbInventory.Where(d=>RgbDeviceProfileStore.UniqueKey(d,openRgbInventory) is { } key&&saved.Contains(key)))if(!OpenRgbDevices.SelectedItems.Contains(d))OpenRgbDevices.SelectedItems.Add(d);}
+   else if(first&&openRgbProfileError==null){foreach(var d in openRgbInventory.Where(d=>SavedDeviceProfile(d)!=null))if(!OpenRgbDevices.SelectedItems.Contains(d))OpenRgbDevices.SelectedItems.Add(d);}
+  }
   RefreshDeviceDiagnostics();
-  OpenRgbStatus.Text=$"{devices.Length} discovered; {devices.Count(d=>d.Direct)} direct-mode capable; {devices.Count(d=>SavedDeviceProfile(d)!=null)} saved profiles matched. Select devices and apply, or stop.";
+  OpenRgbStatus.Text=$"{devices.Length} discovered; {devices.Count(d=>d.Direct)} per-LED mode capable; {devices.Count(d=>SavedDeviceProfile(d)!=null)} saved profiles matched. Select devices and apply, or stop.";
+  }finally{restoringOpenRgbSelection=false;}
  }
  void RefreshDeviceDiagnostics(){
   if(OpenRgbDiagnostics==null)return;
@@ -55,7 +64,7 @@ public partial class MainWindow {
   if(openRgbBackend==null||openRgbOperation||openRgbStreaming)throw new InvalidOperationException("Scan first and edit profiles while lighting is stopped.");
   if(openRgbProfileError!=null)throw new InvalidOperationException(openRgbProfileError);
   if(OpenRgbDevices.SelectedItems.Count!=1||OpenRgbDevices.SelectedItem is not OpenRgbDevice d)throw new InvalidOperationException("Select exactly one device.");
-  return RgbDeviceProfileStore.UniqueKey(d,openRgbInventory)??throw new InvalidOperationException("A unique stable device identity and direct mode are required.");
+  return RgbDeviceProfileStore.UniqueKey(d,openRgbInventory)??throw new InvalidOperationException("A unique stable device identity and supported per-LED mode are required.");
  }
  void SaveDeviceProfile(object sender,RoutedEventArgs e){
   try{var key=SelectedProfileKey();var d=(OpenRgbDevice)OpenRgbDevices.SelectedItem;
