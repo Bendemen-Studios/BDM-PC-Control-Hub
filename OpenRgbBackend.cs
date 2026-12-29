@@ -41,23 +41,18 @@ internal sealed class OpenRgbBackend:IDisposable {
    throw new TimeoutException("OpenRGB device discovery did not start its local server.");
   }catch{job?.Dispose();StopProcess(p);CleanupConfig(config);throw;}
  }
- void Negotiate(){var bytes=Request(0,OpenRgbProtocol.Negotiate,OpenRgbProtocol.UInt(OpenRgbProtocol.Version));if(bytes.Length!=4||BinaryPrimitives.ReadUInt32LittleEndian(bytes)<OpenRgbProtocol.Version)throw new InvalidOperationException("SDK 6 required.");}
+ void Negotiate(){
+  var bytes=Request(0,OpenRgbProtocol.Negotiate,OpenRgbProtocol.UInt(OpenRgbProtocol.Version),detect:true);
+  if(bytes.Length!=4||BinaryPrimitives.ReadUInt32LittleEndian(bytes)<OpenRgbProtocol.Version)throw new InvalidOperationException("SDK 6 required.");
+  Request(0,OpenRgbProtocol.ClientName,System.Text.Encoding.UTF8.GetBytes("BDM PC Control Hub\0"),true,detect:true);
+  var flags=Request(0,OpenRgbProtocol.ClientFlags,OpenRgbProtocol.UInt(1),detect:true,responseCommand:OpenRgbProtocol.ServerFlags);
+  if(flags.Length!=4||(BinaryPrimitives.ReadUInt32LittleEndian(flags)&1)==0)throw new InvalidOperationException("OpenRGB server did not advertise RGB controller support.");
+ }
  int listGeneration;
- byte[] Request(uint device,uint command,byte[] payload,bool ackOnly=false,bool detect=false){
+ byte[] Request(uint device,uint command,byte[] payload,bool ackOnly=false,bool detect=false,uint? responseCommand=null){
   if(process.HasExited)throw new InvalidOperationException("Bundled backend exited.");
   stream.Write(OpenRgbProtocol.Packet(device,command,payload));
-  // A v6 server may emit progress or acknowledgements before the data response.
-  for(int i=0;i<128;i++){
-   var response=OpenRgbProtocol.Read(stream);
-   if(response.Command==OpenRgbProtocol.ListChanged){if(!detect)throw new InvalidOperationException("Device list changed. Stop and rescan.");listGeneration++;continue;}
-   if(response.Command==OpenRgbProtocol.Ack){
-    if(response.Payload.Length!=8)throw new InvalidDataException("Invalid SDK acknowledgement.");
-    uint acknowledged=BinaryPrimitives.ReadUInt32LittleEndian(response.Payload);uint status=BinaryPrimitives.ReadUInt32LittleEndian(response.Payload.AsSpan(4));
-    if(status!=0)throw new InvalidOperationException($"SDK command {acknowledged} rejected ({status}).");
-    if(ackOnly&&acknowledged==command&&response.Device==device)return Array.Empty<byte>();
-   }else if(!ackOnly&&response.Command==command&&response.Device==device)return response.Payload;
-  }
-  throw new InvalidDataException("No matching SDK reply.");
+  return OpenRgbProtocol.ReadReply(stream,device,command,ackOnly,()=>{if(!detect)throw new InvalidOperationException("Device list changed. Stop and rescan.");listGeneration++;},responseCommand);
  }
  internal OpenRgbDevice[] Discover()=>Discover(false,CancellationToken.None);
  internal OpenRgbDevice[] Discover(bool refresh,CancellationToken token){
@@ -72,12 +67,39 @@ internal sealed class OpenRgbBackend:IDisposable {
   }
   throw new InvalidOperationException("Device list changed during discovery. Stop and rescan.");
  }
- internal void Enable(OpenRgbDevice d){if(!d.Direct)throw new InvalidOperationException("Device has no confirmed direct mode.");Request(d.Id,OpenRgbProtocol.CustomMode,Array.Empty<byte>(),true);}
- internal void Send(OpenRgbDevice d,int? zone,int? led,Func<int,string> color){
-  if(!d.Direct)throw new InvalidOperationException("Device has no direct mode.");
-  if(led.HasValue){if(led<0||led>=d.Leds)throw new InvalidOperationException("Invalid LED index.");Request(d.Id,OpenRgbProtocol.UpdateSingle,OpenRgbProtocol.Single(led.Value,color(led.Value)),true);}
-  else if(zone.HasValue){if(zone<0||zone>=d.Zones.Length)throw new InvalidOperationException("Invalid zone.");Request(d.Id,OpenRgbProtocol.UpdateZone,OpenRgbProtocol.Colors(d.Zones[zone.Value].Count,color,zone),true);}
-  else Request(d.Id,OpenRgbProtocol.UpdateLeds,OpenRgbProtocol.Colors(d.Leds,color),true);
+ OpenRgbDevice ReadDevice(uint id)=>OpenRgbProtocol.Describe(id,Request(id,OpenRgbProtocol.DeviceData,OpenRgbProtocol.UInt(OpenRgbProtocol.Version)));
+ internal string Enable(OpenRgbDevice d){
+  if(!d.Direct)throw new InvalidOperationException($"{d.Name}: no safe per-LED mode.");
+  var current=ReadDevice(d.Id);
+  if(!d.SameDevice(current))throw new InvalidOperationException($"{d.Name}: device changed; rescan.");
+  var mode=current.StreamingMode??throw new InvalidOperationException($"{d.Name}: no compatible color mode.");
+  if(!OpenRgbProtocol.ModeReady(current,mode)){
+   var firstCustom=new[]{"Direct","Custom","Static"}.SelectMany(name=>current.Modes.Where(m=>m.Name==name&&(m.ColorMode==1||m.ColorMode==2))).FirstOrDefault();
+   if(firstCustom?.Index==mode.Index)Request(d.Id,OpenRgbProtocol.CustomMode,Array.Empty<byte>(),true);
+   current=ReadDevice(d.Id);
+   if(!d.SameDevice(current))throw new InvalidOperationException($"{d.Name}: device changed during mode activation.");
+   mode=current.StreamingMode??throw new InvalidOperationException($"{d.Name}: no compatible color mode.");
+   if(!OpenRgbProtocol.ModeReady(current,mode)){
+    Request(d.Id,OpenRgbProtocol.UpdateMode,OpenRgbProtocol.ModePayload(mode),true);
+    current=ReadDevice(d.Id);
+   }
+  }
+  if(!d.SameDevice(current)||!OpenRgbProtocol.ModeReady(current,mode))throw new InvalidOperationException($"{d.Name}: {mode.Name} per-LED mode or hardware brightness did not activate.");
+  return mode.Name;
+ }
+ internal bool Send(OpenRgbDevice d,int? zone,int? led,Func<int,string> color,bool verify=false){
+  if(!d.Direct)throw new InvalidOperationException("Device has no safe per-LED mode.");
+  uint command;byte[] payload;
+  if(led.HasValue){if(led<0||led>=d.Leds)throw new InvalidOperationException("Invalid LED index.");command=OpenRgbProtocol.UpdateSingle;payload=OpenRgbProtocol.Single(led.Value,color(led.Value));}
+  else if(zone.HasValue){if(zone<0||zone>=d.Zones.Length)throw new InvalidOperationException("Invalid zone.");command=OpenRgbProtocol.UpdateZone;payload=OpenRgbProtocol.Colors(d.Zones[zone.Value].Count,color,zone);}
+  else{command=OpenRgbProtocol.UpdateLeds;payload=OpenRgbProtocol.Colors(d.Leds,color);}
+  Request(d.Id,command,payload,true);
+  if(!verify)return false;
+  var current=ReadDevice(d.Id);
+  if(!d.SameDevice(current)||current.StreamingMode is not { } mode||!OpenRgbProtocol.ModeReady(current,mode))throw new InvalidOperationException($"{d.Name}: active color mode changed.");
+  if(zone.HasValue)return false; // Zone offset is not guaranteed by the protocol.
+  if(!OpenRgbProtocol.ColorReadback(current,payload,led))throw new InvalidOperationException($"{d.Name}: SDK accepted the command but reported different colors. Check competing RGB control.");
+  return true;
  }
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern SafeFileHandle CreateJobObject(IntPtr attributes,string? name);
  [DllImport("kernel32.dll",SetLastError=true)] [return:MarshalAs(UnmanagedType.Bool)] static extern bool SetInformationJobObject(SafeFileHandle job,int info,IntPtr data,uint size);

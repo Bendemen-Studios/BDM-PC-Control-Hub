@@ -24,20 +24,34 @@ try{
  }
  if(!$client -or !$client.Connected){throw 'Portable SDK server not available.'}
  $stream=$client.GetStream();$stream.ReadTimeout=5000;$stream.WriteTimeout=5000
- # ORGB, device 0, request protocol 40, payload length 4, client version 6.
- $request=[byte[]](79,82,71,66,0,0,0,0,40,0,0,0,4,0,0,0,6,0,0,0)
- $stream.Write($request,0,$request.Length)
- $matched=$false
- for($i=0;$i -lt 32;$i++){
-  $h=Read-Exact $stream 16
-  if([Text.Encoding]::ASCII.GetString($h,0,4) -cne 'ORGB'){throw 'Invalid SDK header.'}
-  $id=[BitConverter]::ToUInt32($h,8);$length=[BitConverter]::ToUInt32($h,12)
-  if($length -gt 4194304){throw 'Invalid SDK payload.'}
-  $data=Read-Exact $stream $length
-  if($id -eq 40){if($length -ne 4 -or [BitConverter]::ToUInt32($data,0) -lt 6){throw 'SDK version 6 unavailable.'};$matched=$true;break}
+ function Invoke-Sdk([uint32]$command,[byte[]]$payload,[int]$responseCommand=-1){
+  [byte[]]$request=[Text.Encoding]::ASCII.GetBytes('ORGB')+[BitConverter]::GetBytes([uint32]0)+[BitConverter]::GetBytes($command)+[BitConverter]::GetBytes([uint32]$payload.Length)+$payload
+  $stream.Write($request,0,$request.Length)
+  $acked=$false;$received=$null
+  for($i=0;$i -lt 128;$i++){
+   $h=Read-Exact $stream 16
+   if([Text.Encoding]::ASCII.GetString($h,0,4) -cne 'ORGB'){throw 'Invalid SDK header.'}
+   $device=[BitConverter]::ToUInt32($h,4);$id=[BitConverter]::ToUInt32($h,8);$length=[BitConverter]::ToUInt32($h,12)
+   if($length -gt 4194304){throw 'Invalid SDK payload.'}
+   $data=Read-Exact $stream $length
+   if($id -eq 10 -and $device -eq 0){
+    if($length -ne 8){throw 'Invalid SDK ACK.'}
+    if([BitConverter]::ToUInt32($data,0) -eq $command){
+     if([BitConverter]::ToUInt32($data,4) -ne 0){throw "SDK command $command rejected."};$acked=$true
+    }
+   }elseif($id -eq $responseCommand -and $device -eq 0){$received=$data}
+   if($acked -and ($responseCommand -lt 0 -or $null -ne $received)){return ,$received}
+  }
+  throw "No complete SDK response for command $command."
  }
- if(!$matched){throw 'No protocol negotiation reply.'}
- Write-Host 'OpenRGB 1.1 portable runtime and SDK v6 handshake passed (no hardware detection).'
+ $version=Invoke-Sdk 40 ([BitConverter]::GetBytes([uint32]6)) 40
+ if($version.Length -ne 4 -or [BitConverter]::ToUInt32($version,0) -lt 6){throw 'SDK version 6 unavailable.'}
+ Invoke-Sdk 50 ([Text.Encoding]::UTF8.GetBytes("BDM runtime test`0")) | Out-Null
+ $flags=Invoke-Sdk 52 ([BitConverter]::GetBytes([uint32]1)) 53
+ if($flags.Length -ne 4 -or ([BitConverter]::ToUInt32($flags,0) -band 1) -eq 0){throw 'SDK RGB capability unavailable.'}
+ $ids=Invoke-Sdk 0 ([byte[]]@()) 0
+ if($ids.Length -ne 4 -or [BitConverter]::ToUInt32($ids,0) -ne 0){throw 'Unexpected devices in no-detection runtime test.'}
+ Write-Host 'OpenRGB 1.1 portable runtime, SDK v6 handshake, client capability and ACK validation passed (no hardware detection).'
 }finally{
  if($client){$client.Dispose()}
  if($p){if(!$p.HasExited){Stop-Process -Id $p.Id -Force;$p.WaitForExit(3000)|Out-Null};$p.Dispose()}

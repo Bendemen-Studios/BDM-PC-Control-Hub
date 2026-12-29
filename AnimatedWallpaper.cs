@@ -9,9 +9,10 @@ using System.Windows.Interop;
 using Forms=System.Windows.Forms;
 namespace Bdm;
 public partial class MainWindow {
- Window? wallpaperWindow;
+ HwndSource? wallpaperWindow;
  DispatcherTimer? wallpaperTimer;
- string? wallpaperVideo;
+ string? wallpaperVideo,wallpaperPreferredDisplay;
+ bool wallpaperRefreshing;
  MediaElement? wallpaperMedia;
  bool wallpaperPaused;
  IntPtr wallpaperParent;
@@ -19,9 +20,13 @@ public partial class MainWindow {
  string WallpaperSettingsPath=>Path.Combine(Path.GetDirectoryName(settings)!,"wallpaper.json");
  sealed record WallpaperScreen(string Id,string Label){public override string ToString()=>Label;}
  void RefreshWallpaperDisplays(object? sender=null,RoutedEventArgs? e=null){
-  var previous=(WallpaperDisplay.SelectedItem as WallpaperScreen)?.Id;
-  var screens=Forms.Screen.AllScreens.Select(s=>new WallpaperScreen(s.DeviceName,$"{s.DeviceName} · {s.Bounds.Width} × {s.Bounds.Height}"+(s.Primary?" · Primary":""))).ToArray();
-  WallpaperDisplay.ItemsSource=screens;WallpaperDisplay.SelectedItem=screens.FirstOrDefault(x=>x.Id==previous)??screens.FirstOrDefault(x=>x.Id==Forms.Screen.PrimaryScreen?.DeviceName);
+  wallpaperRefreshing=true;
+  try{
+   var screens=Forms.Screen.AllScreens.Select(s=>new WallpaperScreen(s.DeviceName,$"{s.DeviceName} · {s.Bounds.Width} × {s.Bounds.Height}"+(s.Primary?" · Primary":""))).ToArray();
+   WallpaperDisplay.ItemsSource=screens;
+   wallpaperPreferredDisplay??=screens.FirstOrDefault(x=>x.Id==Forms.Screen.PrimaryScreen?.DeviceName)?.Id;
+   WallpaperDisplay.SelectedItem=screens.FirstOrDefault(x=>x.Id==wallpaperPreferredDisplay);
+  }finally{wallpaperRefreshing=false;}
  }
  static string ValidateWallpaperVideo(string path){
   var f=new FileInfo(path);
@@ -37,59 +42,76 @@ public partial class MainWindow {
     WallpaperMode.SelectedIndex=Math.Clamp(saved.Mode,0,1);WallpaperPause.IsChecked=saved.Pause;WallpaperAuto.IsChecked=saved.AutoStart;
     WallpaperSpeed.Value=Math.Clamp(saved.Speed,10,200);WallpaperDensity.Value=Math.Clamp(saved.Density,20,180);WallpaperFit.IsChecked=saved.Fit;
     if(saved.Video!=null){wallpaperVideo=saved.Video;WallpaperFileLabel.Text=Path.GetFileName(saved.Video);}
-    if(saved.Display!=null)WallpaperDisplay.SelectedItem=((IEnumerable<WallpaperScreen>)WallpaperDisplay.ItemsSource).FirstOrDefault(x=>x.Id==saved.Display);
-    if(saved.AutoStart&&Environment.GetCommandLineArgs().Contains("--startup"))Loaded+=AutoWallpaperLoaded;
+    if(saved.Display!=null){wallpaperPreferredDisplay=saved.Display;RefreshWallpaperDisplays();}
+    if(saved.AutoStart&&!Environment.GetCommandLineArgs().Contains("--recovery-attempt"))Loaded+=AutoWallpaperLoaded;
    }
   }catch(Exception ex){WallpaperStatus.Text="Profile unavailable: "+ex.Message;}
+  foreach(var control in new FrameworkElement[]{WallpaperMode,WallpaperSpeed,WallpaperDensity,WallpaperFit,WallpaperAuto,WallpaperPause})Watch(control,()=>{if(CanSavePreferences)SaveWallpaperSettings(this,new RoutedEventArgs());});
+  WallpaperDisplay.SelectionChanged+=(_,_)=>{if(!CanSavePreferences||wallpaperRefreshing)return;wallpaperPreferredDisplay=(WallpaperDisplay.SelectedItem as WallpaperScreen)?.Id;SaveWallpaperSettings(this,new RoutedEventArgs());};
+  // Supports newly enabled auto-start even if the existing file did not request it.
+  if(Environment.GetCommandLineArgs().Contains("--startup")){Loaded-=AutoWallpaperLoaded;Loaded+=AutoWallpaperLoaded;}
  }
  async void AutoWallpaperLoaded(object sender,RoutedEventArgs e){Loaded-=AutoWallpaperLoaded;await Task.Delay(3000);if(!hardwareClosed&&!lifecycleClosing&&WallpaperAuto.IsChecked==true&&wallpaperWindow==null)StartWallpaperCore();}
- void SaveWallpaperSettings(object sender,RoutedEventArgs e){
-  try{
-   if(WallpaperDisplay.SelectedItem is not WallpaperScreen screen)throw new InvalidOperationException("Select a display.");
-   if(WallpaperMode.SelectedIndex==1)wallpaperVideo=ValidateWallpaperVideo(wallpaperVideo??throw new InvalidOperationException("Choose a video."));
-   var opts=new WallpaperSettings(WallpaperMode.SelectedIndex,wallpaperVideo,screen.Id,WallpaperPause.IsChecked==true,WallpaperAuto.IsChecked==true,(int)WallpaperSpeed.Value,(int)WallpaperDensity.Value,WallpaperFit.IsChecked==true);
-   Directory.CreateDirectory(Path.GetDirectoryName(WallpaperSettingsPath)!);File.WriteAllText(WallpaperSettingsPath+".tmp",JsonSerializer.Serialize(opts));File.Move(WallpaperSettingsPath+".tmp",WallpaperSettingsPath,true);
-   WallpaperStatus.Text="Profile saved.";
-  }catch(Exception ex){WallpaperStatus.Text=ex.Message;}
+ void SaveWallpaperSettings(object sender,RoutedEventArgs e){try{PersistWallpaperSettings();WallpaperStatus.Text="Profile saved.";}catch(Exception ex){WallpaperStatus.Text=ex.Message;}}
+ void PersistWallpaperSettings(){
+  var screen=WallpaperDisplay.SelectedItem as WallpaperScreen;
+  var opts=new WallpaperSettings(WallpaperMode.SelectedIndex,wallpaperVideo,wallpaperPreferredDisplay,WallpaperPause.IsChecked==true,WallpaperAuto.IsChecked==true,(int)WallpaperSpeed.Value,(int)WallpaperDensity.Value,WallpaperFit.IsChecked==true);
+  SettingsFile.Write(WallpaperSettingsPath,opts);
  }
-
  // Desktop attachment is an Explorer compatibility technique, not a public wallpaper API.
  delegate bool DesktopEnum(IntPtr hwnd,IntPtr data);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern IntPtr FindWindowW(string cls,string? title);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern IntPtr FindWindowExW(IntPtr parent,IntPtr after,string cls,string? title);
  [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] static extern bool EnumWindows(DesktopEnum callback,IntPtr data);
  [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd,uint msg,IntPtr w,IntPtr l,uint flags,uint timeout,out IntPtr result);
- [DllImport("user32.dll",SetLastError=true)] static extern IntPtr SetParent(IntPtr child,IntPtr parent);
  [DllImport("user32.dll")] static extern IntPtr GetParent(IntPtr hwnd);
  [DllImport("user32.dll")] static extern bool IsWindow(IntPtr hwnd);
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
- [DllImport("user32.dll",SetLastError=true,EntryPoint="GetWindowLongPtrW")] static extern IntPtr WallpaperGetStyle(IntPtr hwnd,int index);
- [DllImport("user32.dll",SetLastError=true,EntryPoint="SetWindowLongPtrW")] static extern IntPtr WallpaperSetStyle(IntPtr hwnd,int index,IntPtr style);
  [StructLayout(LayoutKind.Sequential)] struct WallpaperRect{public int Left,Top,Right,Bottom;}
+ [StructLayout(LayoutKind.Sequential)] struct WallpaperPoint{public int X,Y;}
  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hwnd,out WallpaperRect rect);
  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd,out WallpaperRect rect);
+ [DllImport("user32.dll")] static extern bool ScreenToClient(IntPtr hwnd,ref WallpaperPoint point);
  [DllImport("user32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern int GetClassNameW(IntPtr hwnd,System.Text.StringBuilder cls,int length);
  static string WindowClass(IntPtr hwnd){var b=new System.Text.StringBuilder(128);GetClassNameW(hwnd,b,b.Capacity);return b.ToString();}
- static IntPtr FindWallpaperParent(){
-  var prog=FindWindowW("Progman",null);if(prog==IntPtr.Zero)return IntPtr.Zero;
-  // Request Explorer's wallpaper worker; do not hide or modify any Explorer window.
+ record DesktopLayer(IntPtr Parent,IntPtr Icons,uint Explorer);
+ static bool SameExplorer(IntPtr hwnd,uint pid)=>hwnd!=IntPtr.Zero&&IsWindow(hwnd)&&GetWindowThreadProcessId(hwnd,out uint owner)!=0&&owner==pid;
+ static DesktopLayer? FindWallpaperParent(){
+  var prog=FindWindowW("Progman",null);if(prog==IntPtr.Zero||GetWindowThreadProcessId(prog,out uint explorerPid)==0)return null;
+  // Explorer's private wallpaper-layer request, old and new parameter variants.
+  SendMessageTimeoutW(prog,0x052c,new IntPtr(0xD),IntPtr.Zero,2,1000,out _);
+  SendMessageTimeoutW(prog,0x052c,new IntPtr(0xD),new IntPtr(1),2,1000,out _);
   SendMessageTimeoutW(prog,0x052c,IntPtr.Zero,IntPtr.Zero,2,1000,out _);
-  GetWindowThreadProcessId(prog,out uint explorerPid);if(explorerPid==0)return IntPtr.Zero;
-  IntPtr behind=IntPtr.Zero;
+  // Raised desktop (Windows 11): icons and wallpaper are sibling children of Progman.
+  var icons=FindWindowExW(prog,IntPtr.Zero,"SHELLDLL_DefView",null);
+  var worker=FindWindowExW(prog,IntPtr.Zero,"WorkerW",null);
+  if(SameExplorer(icons,explorerPid)&&SameExplorer(worker,explorerPid)&&GetParent(icons)==prog&&GetParent(worker)==prog)
+   return new DesktopLayer(prog,icons,explorerPid);
+  // Legacy desktop: an empty, top-level WorkerW behind the top-level icon host.
+  DesktopLayer? behind=null;
   EnumWindows((hwnd,_)=>{
-   if(FindWindowExW(hwnd,IntPtr.Zero,"SHELLDLL_DefView",null)!=IntPtr.Zero){
+   var iconHost=FindWindowExW(hwnd,IntPtr.Zero,"SHELLDLL_DefView",null);
+   if(SameExplorer(hwnd,explorerPid)&&SameExplorer(iconHost,explorerPid)){
     var candidate=FindWindowExW(IntPtr.Zero,hwnd,"WorkerW",null);
-    if(candidate!=IntPtr.Zero&&GetWindowThreadProcessId(candidate,out uint candidatePid)!=0&&candidatePid==explorerPid&&FindWindowExW(candidate,IntPtr.Zero,"SHELLDLL_DefView",null)==IntPtr.Zero){behind=candidate;return false;}
+    if(SameExplorer(candidate,explorerPid)&&FindWindowExW(candidate,IntPtr.Zero,"SHELLDLL_DefView",null)==IntPtr.Zero){behind=new DesktopLayer(candidate,IntPtr.Zero,explorerPid);return false;}
    }return true;
   },IntPtr.Zero);
   return behind;
+ }
+ static bool PlaceWallpaper(IntPtr hwnd,DesktopLayer layer,System.Drawing.Rectangle bounds){
+  if(!SameExplorer(layer.Parent,layer.Explorer)||GetParent(hwnd)!=layer.Parent||
+     (layer.Icons!=IntPtr.Zero&&(!SameExplorer(layer.Icons,layer.Explorer)||GetParent(layer.Icons)!=layer.Parent)))return false;
+  var position=new WallpaperPoint{X=bounds.Left,Y=bounds.Top};
+  if(!ScreenToClient(layer.Parent,ref position)||!GetClientRect(layer.Parent,out var rect)||
+     position.X<rect.Left||position.Y<rect.Top||(long)position.X+bounds.Width>rect.Right||(long)position.Y+bounds.Height>rect.Bottom)return false;
+  return SetWindowPos(hwnd,layer.Icons,position.X,position.Y,bounds.Width,bounds.Height,0x0010|0x0040);
  }
  void ChooseWallpaperVideo(object sender,RoutedEventArgs e){
   var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Video (*.mp4;*.wmv;*.m4v)|*.mp4;*.wmv;*.m4v",CheckFileExists=true,Multiselect=false};
   if(dialog.ShowDialog()!=true)return;
   try{
-   wallpaperVideo=ValidateWallpaperVideo(dialog.FileName);WallpaperFileLabel.Text=Path.GetFileName(wallpaperVideo);WallpaperMode.SelectedIndex=1;WallpaperStatus.Text="Video selected · silent.";
+   wallpaperVideo=ValidateWallpaperVideo(dialog.FileName);WallpaperFileLabel.Text=Path.GetFileName(wallpaperVideo);WallpaperMode.SelectedIndex=1;PersistWallpaperSettings();WallpaperStatus.Text="Video selected · silent. Profile saved.";
   }catch(Exception ex){WallpaperStatus.Text=ex.Message;}
  }
  void StartWallpaper(object sender,RoutedEventArgs e)=>StartWallpaperCore();
@@ -98,43 +120,47 @@ public partial class MainWindow {
   try{
    var selected=WallpaperDisplay.SelectedItem as WallpaperScreen??throw new InvalidOperationException("Choose a display.");
    var screen=Forms.Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==selected.Id)??throw new InvalidOperationException("Selected display unavailable.");
-   var parent=FindWallpaperParent();
-   if(parent==IntPtr.Zero||!GetClientRect(parent,out var area)||area.Right-area.Left<screen.Bounds.Width||area.Bottom-area.Top<screen.Bounds.Height||!GetWindowRect(parent,out var origin)||screen.Bounds.Left<origin.Left||screen.Bounds.Top<origin.Top||screen.Bounds.Right>origin.Left+area.Right||screen.Bounds.Bottom>origin.Top+area.Bottom)throw new InvalidOperationException("Explorer wallpaper layer unavailable on this Windows build. No overlay started.");
-   var window=new Window{WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,ShowActivated=false,Background=Brushes.Black,WindowStartupLocation=WindowStartupLocation.Manual,Width=1,Height=1,Left=-10000,Top=-10000,Focusable=false,IsHitTestVisible=false,Opacity=0};
-   wallpaperWindow=window;wallpaperParent=parent;
+   var layer=FindWallpaperParent()??throw new InvalidOperationException("Explorer wallpaper layer unavailable. No overlay started.");
+   // Create a genuine child HWND from the start. Avoid reparenting a layered
+   // WPF Window (which can become invisible on current Explorer/DWM).
+   var parameters=new HwndSourceParameters("BDM silent wallpaper",screen.Bounds.Width,screen.Bounds.Height){
+    ParentWindow=layer.Parent,WindowStyle=0x40000000|0x02000000|0x04000000,
+    ExtendedWindowStyle=0x08000000|0x00000080|0x00000020
+   };
+   var window=new HwndSource(parameters);
+   wallpaperWindow=window;wallpaperParent=layer.Parent;
+   FrameworkElement content;
    if(WallpaperMode.SelectedIndex==1){
     var video=ValidateWallpaperVideo(wallpaperVideo??throw new InvalidOperationException("Choose a local video."));
-    var media=new MediaElement{LoadedBehavior=MediaState.Manual,UnloadedBehavior=MediaState.Close,Stretch=WallpaperFit.IsChecked==true?Stretch.Uniform:Stretch.UniformToFill,IsMuted=true,Volume=0,Source=new Uri(video,UriKind.Absolute)};
-    wallpaperMedia=media;media.MediaEnded+=(_,_)=>{media.Position=TimeSpan.Zero;if(!wallpaperPaused)media.Play();};media.MediaFailed+=(_,args)=>{WallpaperStatus.Text="Video unavailable: "+args.ErrorException.Message;StopWallpaperCore();};window.Content=media;
-   }else window.Content=new SakuraDesktop();
-   window.Closed+=(_,_)=>{if(wallpaperWindow==window){wallpaperWindow=null;wallpaperTimer?.Stop();wallpaperTimer=null;wallpaperMedia?.Close();wallpaperMedia=null;}};
-   window.Show();IntPtr hwnd=new WindowInteropHelper(window).Handle;
-   // WS_CHILD, no popup; never reparent or hide Explorer's own windows.
-   long style=WallpaperGetStyle(hwnd,-16).ToInt64();WallpaperSetStyle(hwnd,-16,new IntPtr((style&~0x80000000L)|0x40000000L));
-   long ex=WallpaperGetStyle(hwnd,-20).ToInt64();WallpaperSetStyle(hwnd,-20,new IntPtr(ex|0x08000000|0x00000080));
-   SetParent(hwnd,parent);
-   if(GetParent(hwnd)!=parent||!SetWindowPos(hwnd,IntPtr.Zero,screen.Bounds.X-origin.Left,screen.Bounds.Y-origin.Top,screen.Bounds.Width,screen.Bounds.Height,0x0010|0x0020|0x0004))throw new InvalidOperationException("Could not attach safely behind desktop icons.");
-   window.Opacity=1;wallpaperPaused=false;wallpaperMedia?.Play();wallpaperTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(33)};
+    var media=new MediaElement{LoadedBehavior=MediaState.Manual,UnloadedBehavior=MediaState.Close,Stretch=WallpaperFit.IsChecked==true?Stretch.Uniform:Stretch.UniformToFill,IsMuted=true,Volume=0,Source=new Uri(video,UriKind.Absolute),IsHitTestVisible=false};
+    wallpaperMedia=media;media.MediaEnded+=(_,_)=>{media.Position=TimeSpan.Zero;if(!wallpaperPaused)media.Play();};
+    media.MediaFailed+=(_,args)=>{if(wallpaperWindow==window){StopWallpaperCore();WallpaperStatus.Text="Video unavailable: "+args.ErrorException.Message;}};
+    content=media;
+   }else content=new SakuraDesktop{IsHitTestVisible=false};
+   var root=new Grid{Background=Brushes.Black,ClipToBounds=true,IsHitTestVisible=false};root.Children.Add(content);window.RootVisual=root;
+   IntPtr hwnd=window.Handle;
+   if(!PlaceWallpaper(hwnd,layer,screen.Bounds))throw new InvalidOperationException("Could not attach safely behind desktop icons. No overlay started.");
+   wallpaperPaused=false;wallpaperMedia?.Play();wallpaperTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(33)};
    int ticks=0;
    wallpaperTimer.Tick+=(_,_)=>{
-    if(++ticks%6!=0){if(!wallpaperPaused&&window.Content is SakuraDesktop frame)frame.Advance((int)WallpaperSpeed.Value,(int)WallpaperDensity.Value);return;}
-    if(!IsWindow(parent)||GetParent(hwnd)!=parent||!Forms.Screen.AllScreens.Any(x=>x.DeviceName==screen.DeviceName&&x.Bounds==screen.Bounds)){StopWallpaperCore();WallpaperStatus.Text="Desktop changed. Start again.";return;}
+    if(++ticks%6!=0){if(!wallpaperPaused&&content is SakuraDesktop frame)frame.Advance((int)WallpaperSpeed.Value,(int)WallpaperDensity.Value);return;}
+    if(!IsWindow(hwnd)||!Forms.Screen.AllScreens.Any(x=>x.DeviceName==screen.DeviceName&&x.Bounds==screen.Bounds)||!PlaceWallpaper(hwnd,layer,screen.Bounds)){StopWallpaperCore();WallpaperStatus.Text="Explorer or display changed; wallpaper stopped safely. Start again.";return;}
     bool pause=false;var fg=GetForegroundWindow();
     if(WallpaperPause.IsChecked==true&&fg!=IntPtr.Zero&&fg!=hwnd&&WindowClass(fg) is not ("Progman" or "WorkerW" or "Shell_TrayWnd")&&GetWindowRect(fg,out var r))
      pause=r.Left<=screen.Bounds.Left&&r.Top<=screen.Bounds.Top+8&&r.Right>=screen.Bounds.Right&&r.Bottom>=screen.Bounds.Bottom-64;
     if(pause!=wallpaperPaused){wallpaperPaused=pause;if(pause)wallpaperMedia?.Pause();else wallpaperMedia?.Play();}
-    if(!pause&&window.Content is SakuraDesktop sakura)sakura.Advance((int)WallpaperSpeed.Value,(int)WallpaperDensity.Value);
-   };wallpaperTimer.Start();WallpaperStatus.Text="Wallpaper running · silent.";
+    if(!pause&&content is SakuraDesktop sakura)sakura.Advance((int)WallpaperSpeed.Value,(int)WallpaperDensity.Value);
+   };wallpaperTimer.Start();PersistWallpaperSettings();WallpaperStatus.Text="Wallpaper attached · silent. "+(layer.Icons!=IntPtr.Zero?"Modern Explorer layout.":"Legacy Explorer layout.");
   }catch(Exception ex){StopWallpaperCore();WallpaperStatus.Text=ex.Message;}
  }
  void StopWallpaper(object sender,RoutedEventArgs e){StopWallpaperCore();WallpaperStatus.Text="Wallpaper stopped.";}
- void StopWallpaperCore(){wallpaperTimer?.Stop();wallpaperTimer=null;try{wallpaperMedia?.Close();}catch{}wallpaperMedia=null;var window=wallpaperWindow;wallpaperWindow=null;try{window?.Close();}catch{}wallpaperParent=IntPtr.Zero;}
+ void StopWallpaperCore(){wallpaperTimer?.Stop();wallpaperTimer=null;try{wallpaperMedia?.Close();}catch{}wallpaperMedia=null;var window=wallpaperWindow;wallpaperWindow=null;try{window?.Dispose();}catch{}wallpaperParent=IntPtr.Zero;}
 }
 internal sealed class SakuraDesktop : FrameworkElement {
  double t;
  int density=100;
  internal void Advance(int speed,int count){t+=0.033*Math.Clamp(speed,10,200)/100.0;density=Math.Clamp(count,20,180);InvalidateVisual();}
- static readonly Brush[] petals={Brushes.White,Brushes.LightGray,Brushes.Gray};
+ static readonly Brush[] petals={Brushes.White,Brushes.LightGray,Brushes.Gray,Brushes.White,new SolidColorBrush(Color.FromRgb(212,175,55))};
  static double Unit(int index,int salt){uint n=unchecked((uint)(index*374761393+salt*668265263));n=(n^(n>>13))*1274126177u;return (n^(n>>16))/(double)uint.MaxValue;}
 
  protected override void OnRender(DrawingContext dc){

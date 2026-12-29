@@ -7,6 +7,7 @@ public partial class MainWindow {
  bool liveRgbClosing;
  async void StartLiveRgb(object sender,RoutedEventArgs e)=>await RunLiveRgb(false);
  async Task RunLiveRgb(bool automatic){
+  if(SignalRunning()){RgbStatus.Text="Close SignalRGB first.";return;}
   if(rgbBusy||universalStop!=null||wledBusy)return;
   rgbBusy=true; RgbApply.IsEnabled=false; RgbDiscover.IsEnabled=false; RgbLiveStart.IsEnabled=false;
   try{
@@ -21,12 +22,13 @@ public partial class MainWindow {
    if(liveRgbClosing || (automatic && !AutoReservationValid(indices)))return;
    var initialVendors=VendorProcesses().ToHashSet(StringComparer.OrdinalIgnoreCase); using var stop=new CancellationTokenSource();liveRgbStop=stop;var clock=Stopwatch.StartNew();
    while(!stop.IsCancellationRequested&&!liveRgbClosing){
+    if(SignalRunning())throw new InvalidOperationException("SignalRGB started; stopping live RGB.");
     if(RgbExclusive.IsChecked!=true||(automatic&&!AutoReservationValid(indices))||VendorProcesses().Any(v=>!initialVendors.Contains(v)))throw new InvalidOperationException("Control permission changed or new vendor process detected; stopped.");
     var current=await RunLightingCommand("--list-devices");
     if(current.Trim()!=listing.Trim())throw new InvalidOperationException("Device listing changed; stopped.");
     if(stop.IsCancellationRequested||liveRgbClosing)break;
     if(RgbExclusive.IsChecked!=true||(automatic&&!AutoReservationValid(indices))||VendorProcesses().Any(v=>!initialVendors.Contains(v)))throw new InvalidOperationException("Control permission changed or new vendor process detected; stopped.");
-    var color=LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile));
+    var color=LiveColor(profile.Hex,profile.Effect,profile.Brightness,profile.Speed,clock.Elapsed.TotalSeconds,ReactiveLevel(profile));if(profile.Effect!=0)color=ScreenSaverFrameColor(color);
     lastRgbWrite=DateTime.UtcNow;
     foreach(var index in indices){
      if(stop.IsCancellationRequested||liveRgbClosing)break;
@@ -45,7 +47,7 @@ public partial class MainWindow {
  }
  void StopLiveRgb(object sender,RoutedEventArgs e){liveRgbStop?.Cancel();RgbExclusive.IsChecked=false;RgbStatus.Text="Stopping RGB; last color may remain.";}
  static string LiveColor(string hex,int effect,int brightness,int speed,double seconds,double reactive=0){
-  if(effect is 6 or 7)return SakuraPattern.Hex(0,1,seconds,speed,brightness,effect==7);
+  if(effect is 6 or 7)return SakuraPattern.Hex(0,1,seconds,speed,brightness,true);
   if(effect==0)return LightingColor.Static(hex,brightness);
   var n=uint.Parse(hex.AsSpan(1),NumberStyles.HexNumber,CultureInfo.InvariantCulture);double r=(n>>16)&255,g=(n>>8)&255,b=n&255;double gain=brightness/100.0;double t=seconds*speed/1000.0;
   if(effect==1){r=127.5*(1+Math.Cos(t*2*Math.PI));g=127.5*(1+Math.Cos((t-1.0/3)*2*Math.PI));b=127.5*(1+Math.Cos((t-2.0/3)*2*Math.PI));}

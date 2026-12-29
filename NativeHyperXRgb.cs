@@ -43,12 +43,12 @@ public partial class MainWindow {
     while(!stop.IsCancellationRequested&&!hardwareClosed&&!lifecycleClosing){
      if(HyperXRgbConflict())throw new InvalidOperationException("Competing RGB controller detected.");
      LightingProfile profile;
-     try{profile=ReadLighting();}catch(FormatException){HyperXRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(200,stop.Token);continue;}
+     try{profile=ReadLiveLighting();}catch(FormatException){HyperXRgbStatus.Text="Enter #RRGGBB; previous frame held.";await Task.Delay(200,stop.Token);continue;}
      var time=clock.Elapsed.TotalSeconds;var level=ReactiveLevel(profile);
      var frame=HyperXRgbPackets.Frame(i=>{
       var phase=profile.Effect==2?i*1000.0/(HyperXRgbPackets.LedCount*Math.Max(1,profile.Speed)):0;
-      var hex=profile.Effect is 6 or 7?SakuraPattern.Hex(i,HyperXRgbPackets.LedCount,time,profile.Speed,profile.Brightness,profile.Effect==7):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,profile.Brightness,profile.Speed,time+phase,level);
-      var rgb=LightingColor.Rgb(hex);return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);
+      var hex=profile.Effect is 6 or 7?SakuraPattern.Hex(i,HyperXRgbPackets.LedCount,time,profile.Speed,profile.Brightness,true):LiveColor(profile.Hex,profile.Effect==2?1:profile.Effect,profile.Brightness,profile.Speed,time+phase,level);
+      var rgb=LightingColor.Rgb(ScreenSaverFrameColor(hex));return ((byte)rgb[0],(byte)rgb[1],(byte)rgb[2]);
      });
      var handle=stream!;
      await Task.Run(()=>{

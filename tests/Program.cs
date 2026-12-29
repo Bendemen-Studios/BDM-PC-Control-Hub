@@ -118,9 +118,9 @@ Assert(g2Reports.Length==2&&g2Reports[0][1]==0x40&&g2Reports[0][2]==19&&g2Report
 var n2Reports=NolliePackets.Gen2(16,g2,true,(ch,led)=>(255,255,255)).ToArray();
 Assert(n2Reports.Length==2&&n2Reports[0][1]==3&&n2Reports[1][1]==12&&n2Reports[1][2]==1,"Nollie16 NOS2 remap and marker");
 
-var sakura=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100)).ToArray();
+var sakura=Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,0,25,100,false)).ToArray();
 Assert(sakura.All(x=>x[..2]==x[2..4]&&x[..2]==x[4..])&&sakura.Contains("000000")&&sakura.Any(x=>x!="000000"),"Sakura monochrome petals and black background");
-Assert(SakuraPattern.Hex(0,1,0,25,0)=="000000"&&!sakura.SequenceEqual(Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,3,25,100))),"Sakura motion and brightness");
+Assert(SakuraPattern.Hex(0,1,0,25,0)=="000000"&&!sakura.SequenceEqual(Enumerable.Range(0,96).Select(i=>SakuraPattern.Hex(i,96,3,25,100,false))),"Sakura motion and brightness");
 var tt=VendorFanPackets.TtRgb(1,1,_=>(255,128,64));
 Assert(tt.Length==65&&tt[4]==0x18&&tt[5]==128&&tt[6]==255&&tt[7]==64,"Thermaltake GRB packet");
 var sample=VendorFanPackets.Packet(65,0,0x33,0x51,1,0,45,0xdc,0x05);
@@ -171,16 +171,35 @@ Assert(OpenRgbProtocol.Single(4,"#FFFFFF").SequenceEqual(new byte[]{4,0,0,0,255,
 using(var wire=new MemoryStream(OpenRgbProtocol.Packet(99,1050,orPayload))){
  var reply=OpenRgbProtocol.Read(wire);Assert(reply.Device==99&&reply.Command==1050&&reply.Payload.SequenceEqual(orPayload),"OpenRGB framing");
 }
+byte[] SdkAck(uint device,uint command,uint status)=>OpenRgbProtocol.Packet(device,OpenRgbProtocol.Ack,OpenRgbProtocol.UInt(command).Concat(OpenRgbProtocol.UInt(status)).ToArray());
+using(var wire=new MemoryStream(OpenRgbProtocol.Packet(0,40,OpenRgbProtocol.UInt(6)).Concat(SdkAck(0,40,0)).Concat(SdkAck(99,1050,0)).ToArray())){
+ Assert(OpenRgbProtocol.ReadReply(wire,0,40,false,()=>{}).SequenceEqual(OpenRgbProtocol.UInt(6)),"SDK consumes negotiation data and acknowledgement");
+ Assert(OpenRgbProtocol.ReadReply(wire,99,1050,true,()=>{}).Length==0&&wire.Position==wire.Length,"SDK write acknowledgement ambiguity prevented");
+}
+using(var wire=new MemoryStream(SdkAck(99,1050,5))){
+ bool rejected=false;try{OpenRgbProtocol.ReadReply(wire,99,1050,true,()=>{});}catch(InvalidOperationException){rejected=true;}Assert(rejected,"SDK write rejection detected");
+}
+using(var wire=new MemoryStream(SdkAck(0,52,0).Concat(OpenRgbProtocol.Packet(0,53,OpenRgbProtocol.UInt(1))).ToArray())){
+ Assert(OpenRgbProtocol.ReadReply(wire,0,52,false,()=>{},53).SequenceEqual(OpenRgbProtocol.UInt(1)),"SDK server capability negotiation accepts ACK before response");
+}
 Assert(OpenRgbProtocol.Ids(new byte[]{2,0,0,0,4,0,0,0,9,0,0,0}).SequenceEqual(new uint[]{4,9}),"OpenRGB stable IDs");
 using(var fixture=new MemoryStream()){
  using var writer=new BinaryWriter(fixture,System.Text.Encoding.UTF8,true);
  void Str(string value){var b=System.Text.Encoding.UTF8.GetBytes(value+"\0");writer.Write((ushort)b.Length);writer.Write(b);}
  writer.Write(0u);writer.Write(1u);Str("Test device");Str("BDM");Str("Description");Str("1");Str("Serial");Str("USB");writer.Write((ushort)1);writer.Write(0u);
- Str("Direct");writer.Write(new byte[44]);writer.Write((ushort)0);
+ Str("Direct");writer.Write(48u);writer.Write(0u);writer.Write(0u);writer.Write(0u);writer.Write(100u);writer.Write(0u);writer.Write(0u);writer.Write(0u);writer.Write(0u);writer.Write(0u);writer.Write(1u);writer.Write((ushort)0);
  writer.Write((ushort)1);Str("Zone");writer.Write(0u);writer.Write(1u);writer.Write(1u);writer.Write(1u);writer.Write((ushort)0);writer.Write((ushort)0);writer.Write(0u);writer.Write(0u);writer.Write((ushort)0);Str("");
  writer.Write((ushort)1);Str("LED");writer.Write((ushort)1);writer.Write(0u);writer.Write((ushort)0);writer.Write(0u);Str("");writer.Write(0u);
  writer.Flush();var data=fixture.ToArray();System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(data,(uint)data.Length);
  var d=OpenRgbProtocol.Describe(99,data);Assert(d.Direct&&d.Leds==1&&d.Zones.Single().Count==1&&d.Name=="Test device","OpenRGB v6 device description");
+ var mode=d.StreamingMode!;Assert(mode.PerLed&&mode.AdjustableBrightness&&mode.BrightnessMax==100&&!OpenRgbProtocol.ModeReady(d,mode),"OpenRGB hardware brightness detected");
+ var mp=OpenRgbProtocol.ModePayload(mode);int offset=10+System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(mode.Data);
+ Assert(System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(mp.AsSpan(offset+32))==100&&System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(mp.AsSpan(offset+40))==1,"OpenRGB mode update sets brightness and per-LED colors");
+ Assert(OpenRgbProtocol.ModeReady(d with {Modes=new[]{mode with {Brightness=100}}},mode),"OpenRGB mode readback");
+ Assert(OpenRgbProtocol.SelectMode(new[]{mode with {Name="Static"},mode with {Name="Custom"}})?.Name=="Custom","OpenRGB compatible custom fallback");
+ Assert(OpenRgbProtocol.SelectMode(new[]{mode with {Flags=64},mode with {Flags=32|512}})==null,"OpenRGB mode-specific and auto-save modes excluded");
+ Assert(OpenRgbProtocol.ColorReadback(d with {CurrentColors=new uint[]{255}},OpenRgbProtocol.Colors(1,_=>"FF0000"),null),"OpenRGB RGB readback matches");
+ Assert(!OpenRgbProtocol.ColorReadback(d,OpenRgbProtocol.Colors(1,_=>"FF0000"),null),"OpenRGB RGB mismatch diagnosed");
  bool failed=false;try{OpenRgbProtocol.Describe(99,data[..^1]);}catch(InvalidDataException){failed=true;}Assert(failed,"OpenRGB truncated data rejected");
 }
 Console.WriteLine("OpenRGB SDK protocol tests passed");
@@ -251,3 +270,88 @@ Assert(futureStartup.CanStartFanControl(false,true,false)&&!futureStartup.CanSta
 Assert(JsonSerializer.Deserialize<StartupServicesOptions>(JsonSerializer.Serialize(futureStartup))==futureStartup&&futureStartup.SafeFanScope==1,"Startup options persist");
 Assert((futureStartup with {FanScope=99}).SafeFanScope==0&&!(futureStartup with {FanScope=99}).CanStartFanControl(false,true,false),"Invalid saved fan scope prevents startup writes");
 Console.WriteLine("Startup service settings tests passed");
+
+var autosavePath=Path.Combine(Path.GetTempPath(),"bdm-settings-"+Guid.NewGuid().ToString("N"),"ui.json");
+try{
+ Assert(SettingsFile.ReadPreferences(autosavePath).Count==0,"Missing UI preferences");
+ SettingsFile.Write(autosavePath,new Dictionary<string,string>{{"StudioBackend","2"},{"OpenRgbAutoRefresh","False"}});
+ var data=SettingsFile.ReadPreferences(autosavePath);
+ Assert(data["StudioBackend"]=="2"&&data["OpenRgbAutoRefresh"]=="False","UI choices persist atomically");
+ data["StudioBackend"]="7";SettingsFile.Write(autosavePath,data);
+ Assert(SettingsFile.ReadPreferences(autosavePath)["StudioBackend"]=="7"&&Directory.GetFiles(Path.GetDirectoryName(autosavePath)!).Length==1,"Updated choice and no temporary files");
+ File.WriteAllText(autosavePath,JsonSerializer.Serialize(new Dictionary<string,string>{{"bad",new string('x',4097)}}));
+ bool invalidPreference=false;try{SettingsFile.ReadPreferences(autosavePath);}catch(InvalidDataException){invalidPreference=true;}
+ Assert(invalidPreference,"Oversized preference rejected");
+}finally{Directory.Delete(Path.GetDirectoryName(autosavePath)!,true);}
+Console.WriteLine("Immediate settings persistence tests passed");
+
+Assert(SakuraPattern.CanonicalEffect(6)==6&&SakuraPattern.CanonicalEffect(7)==6,"Both saved Sakura effects restore to gold");
+Assert(Enumerable.Range(0,96).Any(i=>{var c=SakuraPattern.Hex(i,96,0,25,100);return c[..2]!=c[4..];}),"Default Sakura has gold");
+Assert(ScreenSaverPolicy.IdleMilliseconds(100, uint.MaxValue-99)==200,"Idle clock rollover");
+Assert(ScreenSaverPolicy.Minutes(1)==5&&ScreenSaverPolicy.Minutes(99)==60,"Idle delay bounds");
+Assert(ScreenSaverPolicy.Color("D4AF37",true)=="000000"&&ScreenSaverPolicy.Color("D4AF37",false)=="D4AF37","Blackout masks color without changing restored frame");
+Console.WriteLine("Screensaver and blackout policy tests passed");
+
+var saverActivation=new ScreenSaverActivation();
+Assert(saverActivation.CanAutoStart(true,false,null,60000,0,0),"Idle interval reached");
+Assert(!saverActivation.CanAutoStart(false,false,null,60000,0,0)&&!saverActivation.CanAutoStart(true,true,null,60000,0,0)&&!saverActivation.CanAutoStart(true,false,0,60000,0,0),"Disabled/fullscreen/duplicate input inhibited");
+saverActivation.SetLocked(true,60000);
+saverActivation.SetSuspended(true,61000);
+saverActivation.SetSuspended(false,120000);
+Assert(!saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,180000,0,0),"Resume must not clear session lock");
+saverActivation.SetLocked(false,180000);
+Assert(saverActivation.CanStart&&!saverActivation.CanAutoStart(true,false,null,239999,0,0)&&saverActivation.CanAutoStart(true,false,null,240000,0,0),"Unlock waits full fresh idle interval");
+Assert(!saverActivation.CanAutoStart(true,false,null,240000,230000,0),"Recent real input also inhibits activation");
+saverActivation.SetSuspended(true,250000);
+saverActivation.SetLocked(true,250001);saverActivation.SetLocked(false,250002);
+Assert(!saverActivation.CanStart,"Unlock must not clear suspend");
+saverActivation.SetSuspended(false,260000);saverActivation.RestartIdle(300000);
+Assert(!saverActivation.CanAutoStart(true,false,null,359999,0,0)&&saverActivation.CanAutoStart(true,false,null,360000,0,0),"Explicit stop or display change postpones auto activation");
+Assert(new ScreenSaverActivation().CanAutoStart(true,false,null,(ulong)uint.MaxValue+60001,uint.MaxValue,0),"Activation supports tick rollover");
+Console.WriteLine("Screensaver session activation tests passed");
+var preferenceRoot=Path.Combine(Path.GetTempPath(),"bdm-settings-"+Guid.NewGuid().ToString("N"));
+try{
+ var preferenceFile=Path.Combine(preferenceRoot,"native-settings.json");
+ PreferenceStore.Write(preferenceFile,new{Output="physical-1",Microphone="mic-1",WindowsSync=true,Spatial=3,Inputs=new string?[]{"gaming",null}});
+ using(var read=JsonDocument.Parse(File.ReadAllText(preferenceFile))){
+  Assert(read.RootElement.GetProperty("Output").GetString()=="physical-1"&&read.RootElement.GetProperty("Microphone").GetString()=="mic-1"&&read.RootElement.GetProperty("WindowsSync").GetBoolean()&&read.RootElement.GetProperty("Inputs")[1].ValueKind==JsonValueKind.Null,"Immediate settings preserve endpoint IDs, toggle and explicit disconnect");
+ }
+ PreferenceStore.Write(preferenceFile,new{Output="physical-2",Microphone="mic-1",WindowsSync=false,Spatial=5});
+ using(var read=JsonDocument.Parse(File.ReadAllText(preferenceFile)))Assert(read.RootElement.GetProperty("Output").GetString()=="physical-2"&&read.RootElement.GetProperty("Spatial").GetInt32()==5,"Preference replacement persists changed fields");
+ var before=File.ReadAllText(preferenceFile);
+ bool bad=false;try{PreferenceStore.Write(preferenceFile,new{Value=double.NaN});}catch(ArgumentException){bad=true;}
+ Assert(bad&&File.ReadAllText(preferenceFile)==before,"Invalid settings cannot replace previous file");
+ Assert(Directory.GetFiles(preferenceRoot).Length==1,"No abandoned settings temporary files");
+}finally{if(Directory.Exists(preferenceRoot))Directory.Delete(preferenceRoot,true);}
+Console.WriteLine("Atomic settings persistence tests passed");
+
+Assert(SignalRgbApi.EffectUrl("BDM Sakura Black White Gold")=="signalrgb://effect/apply/BDM%20Sakura%20Black%20White%20Gold","SignalRGB application URI encodes effect name");
+Assert(SignalRgbApi.EffectUrl("A/?#&")=="signalrgb://effect/apply/A%2F%3F%23%26","SignalRGB URI cannot inject route or query");
+Assert(SignalRgbApi.ResolveEngine(10,true)==9&&SignalRgbApi.ResolveEngine(10,false)==0&&SignalRgbApi.ResolveEngine(3,true)==3,"Auto selection prefers running SignalRGB; explicit choice remains stable");
+using(var mock=new SignalRgbTestHandler())
+using(var http=new HttpClient(mock)){
+ var api=new SignalRgbApi(http);await api.Apply(SignalRgbApi.Sakura);
+ var signalCurrent=await api.Current();Assert(signalCurrent.Enabled&&signalCurrent.Brightness==75,"SignalRGB current effect parsed");
+ await api.Enable(false);await api.Enable(signalCurrent.Enabled);await api.Brightness(101);
+ Assert(mock.Requests.Any(x=>x.Contains("/lighting/effects/sakura-id/apply"))&&mock.Requests.Any(x=>x.Contains("\"enabled\":false"))&&mock.Requests.Any(x=>x.Contains("\"enabled\":true"))&&mock.Requests.Any(x=>x.Contains("\"global_brightness\":100")),"SignalRGB documented REST routes and restoration");
+ mock.Forbid=true;bool requiresPro=false;try{await api.Current();}catch(SignalRgbApi.ProRequired){requiresPro=true;}Assert(requiresPro,"SignalRGB 403 handled");
+}
+Assert(SignalRgbApi.StartupAllowed(true,true,false,9)&&SignalRgbApi.StartupAllowed(true,true,false,10),"SignalRGB startup opt-in and Auto");
+Assert(!SignalRgbApi.StartupAllowed(false,true,false,9)&&!SignalRgbApi.StartupAllowed(true,false,false,9)&&!SignalRgbApi.StartupAllowed(true,true,true,9)&&!SignalRgbApi.StartupAllowed(true,true,false,0),"No startup hardware writes on manual launch, crash recovery, disabled or native engine");
+Assert(SignalRgbApi.StartupSeconds(0)==5&&SignalRgbApi.StartupSeconds(1)==10&&SignalRgbApi.StartupSeconds(3)==30&&SignalRgbApi.StartupSeconds(99)==10,"Bounded startup phase duration");
+Assert(SignalRgbApi.NeedsBlackout(true,false)&&SignalRgbApi.NeedsBlackout(false,true)&&!SignalRgbApi.NeedsBlackout(false,false),"Startup and screensaver masks overlap without premature restore");
+Console.WriteLine("SignalRGB bridge policy and REST tests passed");
+
+sealed class SignalRgbTestHandler:HttpMessageHandler{
+ internal List<string> Requests=new();
+ internal bool Forbid;
+ protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken cancel){
+  var uri=req.RequestUri!;if(uri.Host!="127.0.0.1"||uri.Port!=16038)throw new Exception("Non-local SignalRGB endpoint");
+  Requests.Add(req.Method+" "+uri.AbsolutePath+" "+(req.Content==null?"":await req.Content.ReadAsStringAsync(cancel)));
+  if(Forbid)return new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden);
+  string content=uri.AbsolutePath.EndsWith("/effects")?
+   """{"status":"ok","data":{"items":[{"id":"sakura-id","attributes":{"name":"BDM Sakura Black White Gold"}}]}}""":
+   """{"status":"ok","data":{"id":"sakura-id","attributes":{"name":"BDM Sakura Black White Gold","enabled":true,"global_brightness":75}}}""";
+  return new HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new StringContent(content)};
+ }
+}
