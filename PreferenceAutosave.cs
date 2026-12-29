@@ -43,7 +43,7 @@ public partial class MainWindow {
  static readonly string[] savedControls={
   "WorkloadMode","CoolingAutoScope","FixedFanDuty","VendorFanPort","VendorFanLeds","VendorRgbZone","CoolingProfile","CoolingCurve","CoolingTemp","CoolingThreshold","CoolingSource","CoolingFollow",
   "UnifiedGameName","UnifiedGamePriority","UnifiedGameAuto","Profile","AutoProfiles",
-  "LcdMode","LcdFit","LcdImageSize","StudioBackend","SignalEffectName","SignalPro","RgbHex","RgbEffect","RgbAudioSource","RgbSensitivity","RgbBrightness","RgbSpeed","DirectLampAll","StudioRestoreSelection","StudioRestoreScope","OpenRgbAutoRefresh","OpenRgbUseProfiles","OpenRgbScope","OpenRgbIndex","NollieCounts","SyncWled","SyncChroma","WledAddress","VendorValue","ConflictApps","RgbGameProcess","RgbAutoGame","RgbCombinedAudio","LifeStart","LifeLock","LifeUnlock","LifeExit",
+  "LcdMode","LcdFit","LcdImageSize","StudioBackend","SignalEffectName","SignalPro","SignalStartup","SignalStartupDuration","RgbHex","RgbEffect","RgbAudioSource","RgbSensitivity","RgbBrightness","RgbSpeed","DirectLampAll","StudioRestoreSelection","StudioRestoreScope","OpenRgbAutoRefresh","OpenRgbUseProfiles","OpenRgbScope","OpenRgbIndex","NollieCounts","SyncWled","SyncChroma","WledAddress","VendorValue","ConflictApps","RgbGameProcess","RgbAutoGame","RgbCombinedAudio","LifeStart","LifeLock","LifeUnlock","LifeExit",
   "ViperStages","ViperActive","ViperPolling","ViperHardwareSlot","PeripheralName","PeripheralDpi","PeripheralPolling","PeripheralMacro","PeripheralButtons","PointerSpeed","ControllerOutput","ControllerDeadzone","ControllerSwap","ControllerHex","ControllerGame","ControllerAutoProfile"
  };
  void InitializePreferenceAutosave(){

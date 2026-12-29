@@ -336,6 +336,10 @@ using(var http=new HttpClient(mock)){
  Assert(mock.Requests.Any(x=>x.Contains("/lighting/effects/sakura-id/apply"))&&mock.Requests.Any(x=>x.Contains("\"enabled\":false"))&&mock.Requests.Any(x=>x.Contains("\"enabled\":true"))&&mock.Requests.Any(x=>x.Contains("\"global_brightness\":100")),"SignalRGB documented REST routes and restoration");
  mock.Forbid=true;bool requiresPro=false;try{await api.Current();}catch(SignalRgbApi.ProRequired){requiresPro=true;}Assert(requiresPro,"SignalRGB 403 handled");
 }
+Assert(SignalRgbApi.StartupAllowed(true,true,false,9)&&SignalRgbApi.StartupAllowed(true,true,false,10),"SignalRGB startup opt-in and Auto");
+Assert(!SignalRgbApi.StartupAllowed(false,true,false,9)&&!SignalRgbApi.StartupAllowed(true,false,false,9)&&!SignalRgbApi.StartupAllowed(true,true,true,9)&&!SignalRgbApi.StartupAllowed(true,true,false,0),"No startup hardware writes on manual launch, crash recovery, disabled or native engine");
+Assert(SignalRgbApi.StartupSeconds(0)==5&&SignalRgbApi.StartupSeconds(1)==10&&SignalRgbApi.StartupSeconds(3)==30&&SignalRgbApi.StartupSeconds(99)==10,"Bounded startup phase duration");
+Assert(SignalRgbApi.NeedsBlackout(true,false)&&SignalRgbApi.NeedsBlackout(false,true)&&!SignalRgbApi.NeedsBlackout(false,false),"Startup and screensaver masks overlap without premature restore");
 Console.WriteLine("SignalRGB bridge policy and REST tests passed");
 
 sealed class SignalRgbTestHandler:HttpMessageHandler{

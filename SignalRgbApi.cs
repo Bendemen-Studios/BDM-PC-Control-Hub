@@ -35,5 +35,8 @@ internal sealed class SignalRgbApi(HttpClient http){
  }
  internal async Task Enable(bool enabled){using var doc=await Request(HttpMethod.Patch,"lighting/enabled",new{enabled});}
  internal async Task Brightness(int brightness){using var doc=await Request(HttpMethod.Patch,"lighting/global_brightness",new{global_brightness=Math.Clamp(brightness,0,100)});}
+ internal static bool StartupAllowed(bool enabled,bool windowsStartup,bool recovery,int selected)=>enabled&&windowsStartup&&!recovery&&selected is 9 or 10;
+ internal static int StartupSeconds(int index)=>index switch{0=>5,1=>10,2=>20,3=>30,_=>10};
+ internal static bool NeedsBlackout(bool startup,bool screensaver)=>startup||screensaver;
  internal static int ResolveEngine(int selected,bool signalRunning)=>selected==10?(signalRunning?9:0):selected;
 }
