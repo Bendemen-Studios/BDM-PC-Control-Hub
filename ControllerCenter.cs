@@ -185,7 +185,7 @@ public partial class MainWindow
         }catch(Exception ex){ControllerStatus.Text=ex.Message;}
     }
     ControllerProfile CurrentControllerProfile()=>new((int)ControllerDeadzone.Value,ControllerSwap.IsChecked==true);
-    void SetControllerProfile(ControllerProfile p){ControllerDeadzone.Value=p.Deadzone;ControllerSwap.IsChecked=p.SwapFaces;}
+    void SetControllerProfile(ControllerProfile p){using var pause=PausePreferenceWrites();ControllerDeadzone.Value=p.Deadzone;ControllerSwap.IsChecked=p.SwapFaces;}
     void RestoreControllerProfile(){if(manualControllerProfile!=null)SetControllerProfile(manualControllerProfile);manualControllerProfile=null;activeControllerProfile=null;}
     void LoadControllerProfiles()
     {

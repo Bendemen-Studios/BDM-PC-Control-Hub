@@ -11,7 +11,8 @@ namespace Bdm;
 public partial class MainWindow {
  Window? wallpaperWindow;
  DispatcherTimer? wallpaperTimer;
- string? wallpaperVideo;
+ string? wallpaperVideo,wallpaperPreferredDisplay;
+ bool wallpaperRefreshing;
  MediaElement? wallpaperMedia;
  bool wallpaperPaused;
  IntPtr wallpaperParent;
@@ -19,9 +20,13 @@ public partial class MainWindow {
  string WallpaperSettingsPath=>Path.Combine(Path.GetDirectoryName(settings)!,"wallpaper.json");
  sealed record WallpaperScreen(string Id,string Label){public override string ToString()=>Label;}
  void RefreshWallpaperDisplays(object? sender=null,RoutedEventArgs? e=null){
-  var previous=(WallpaperDisplay.SelectedItem as WallpaperScreen)?.Id;
-  var screens=Forms.Screen.AllScreens.Select(s=>new WallpaperScreen(s.DeviceName,$"{s.DeviceName} · {s.Bounds.Width} × {s.Bounds.Height}"+(s.Primary?" · Primary":""))).ToArray();
-  WallpaperDisplay.ItemsSource=screens;WallpaperDisplay.SelectedItem=screens.FirstOrDefault(x=>x.Id==previous)??screens.FirstOrDefault(x=>x.Id==Forms.Screen.PrimaryScreen?.DeviceName);
+  wallpaperRefreshing=true;
+  try{
+   var screens=Forms.Screen.AllScreens.Select(s=>new WallpaperScreen(s.DeviceName,$"{s.DeviceName} · {s.Bounds.Width} × {s.Bounds.Height}"+(s.Primary?" · Primary":""))).ToArray();
+   WallpaperDisplay.ItemsSource=screens;
+   wallpaperPreferredDisplay??=screens.FirstOrDefault(x=>x.Id==Forms.Screen.PrimaryScreen?.DeviceName)?.Id;
+   WallpaperDisplay.SelectedItem=screens.FirstOrDefault(x=>x.Id==wallpaperPreferredDisplay);
+  }finally{wallpaperRefreshing=false;}
  }
  static string ValidateWallpaperVideo(string path){
   var f=new FileInfo(path);
@@ -37,18 +42,20 @@ public partial class MainWindow {
     WallpaperMode.SelectedIndex=Math.Clamp(saved.Mode,0,1);WallpaperPause.IsChecked=saved.Pause;WallpaperAuto.IsChecked=saved.AutoStart;
     WallpaperSpeed.Value=Math.Clamp(saved.Speed,10,200);WallpaperDensity.Value=Math.Clamp(saved.Density,20,180);WallpaperFit.IsChecked=saved.Fit;
     if(saved.Video!=null){wallpaperVideo=saved.Video;WallpaperFileLabel.Text=Path.GetFileName(saved.Video);}
-    if(saved.Display!=null)WallpaperDisplay.SelectedItem=((IEnumerable<WallpaperScreen>)WallpaperDisplay.ItemsSource).FirstOrDefault(x=>x.Id==saved.Display);
+    if(saved.Display!=null){wallpaperPreferredDisplay=saved.Display;RefreshWallpaperDisplays();}
     if(saved.AutoStart&&Environment.GetCommandLineArgs().Contains("--startup"))Loaded+=AutoWallpaperLoaded;
    }
   }catch(Exception ex){WallpaperStatus.Text="Profile unavailable: "+ex.Message;}
+  foreach(var control in new FrameworkElement[]{WallpaperMode,WallpaperSpeed,WallpaperDensity,WallpaperFit,WallpaperAuto,WallpaperPause})Watch(control,()=>{if(CanSavePreferences)SaveWallpaperSettings(this,new RoutedEventArgs());});
+  WallpaperDisplay.SelectionChanged+=(_,_)=>{if(!CanSavePreferences||wallpaperRefreshing)return;wallpaperPreferredDisplay=(WallpaperDisplay.SelectedItem as WallpaperScreen)?.Id;SaveWallpaperSettings(this,new RoutedEventArgs());};
+  // Supports newly enabled auto-start even if the existing file did not request it.
+  if(Environment.GetCommandLineArgs().Contains("--startup")){Loaded-=AutoWallpaperLoaded;Loaded+=AutoWallpaperLoaded;}
  }
  async void AutoWallpaperLoaded(object sender,RoutedEventArgs e){Loaded-=AutoWallpaperLoaded;await Task.Delay(3000);if(!hardwareClosed&&!lifecycleClosing&&WallpaperAuto.IsChecked==true&&wallpaperWindow==null)StartWallpaperCore();}
  void SaveWallpaperSettings(object sender,RoutedEventArgs e){
   try{
-   if(WallpaperDisplay.SelectedItem is not WallpaperScreen screen)throw new InvalidOperationException("Select a display.");
-   if(WallpaperMode.SelectedIndex==1)wallpaperVideo=ValidateWallpaperVideo(wallpaperVideo??throw new InvalidOperationException("Choose a video."));
-   var opts=new WallpaperSettings(WallpaperMode.SelectedIndex,wallpaperVideo,screen.Id,WallpaperPause.IsChecked==true,WallpaperAuto.IsChecked==true,(int)WallpaperSpeed.Value,(int)WallpaperDensity.Value,WallpaperFit.IsChecked==true);
-   Directory.CreateDirectory(Path.GetDirectoryName(WallpaperSettingsPath)!);File.WriteAllText(WallpaperSettingsPath+".tmp",JsonSerializer.Serialize(opts));File.Move(WallpaperSettingsPath+".tmp",WallpaperSettingsPath,true);
+   var opts=new WallpaperSettings(WallpaperMode.SelectedIndex,wallpaperVideo,wallpaperPreferredDisplay,WallpaperPause.IsChecked==true,WallpaperAuto.IsChecked==true,(int)WallpaperSpeed.Value,(int)WallpaperDensity.Value,WallpaperFit.IsChecked==true);
+   WritePreferences(WallpaperSettingsPath,opts);
    WallpaperStatus.Text="Profile saved.";
   }catch(Exception ex){WallpaperStatus.Text=ex.Message;}
  }
@@ -89,7 +96,7 @@ public partial class MainWindow {
   var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Video (*.mp4;*.wmv;*.m4v)|*.mp4;*.wmv;*.m4v",CheckFileExists=true,Multiselect=false};
   if(dialog.ShowDialog()!=true)return;
   try{
-   wallpaperVideo=ValidateWallpaperVideo(dialog.FileName);WallpaperFileLabel.Text=Path.GetFileName(wallpaperVideo);WallpaperMode.SelectedIndex=1;WallpaperStatus.Text="Video selected · silent.";
+   wallpaperVideo=ValidateWallpaperVideo(dialog.FileName);WallpaperFileLabel.Text=Path.GetFileName(wallpaperVideo);WallpaperMode.SelectedIndex=1;SaveWallpaperSettings(this,new RoutedEventArgs());
   }catch(Exception ex){WallpaperStatus.Text=ex.Message;}
  }
  void StartWallpaper(object sender,RoutedEventArgs e)=>StartWallpaperCore();

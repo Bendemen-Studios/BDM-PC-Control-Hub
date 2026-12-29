@@ -12,7 +12,16 @@ namespace Bdm;
 public partial class MainWindow {
  Window? lcdWindow;
  DispatcherTimer? lcdTimer;
- string? lcdMediaPath;
+ string? lcdMediaPath,lcdPreferredDisplay;
+ bool lcdScanning;
+ record LcdPreferences(string? Media,string? Display);
+ string LcdPreferencePath=>Path.Combine(Path.GetDirectoryName(settings)!,"lcd-preferences.json");
+ void InitializeLcdPreferences(){
+  try{if(File.Exists(LcdPreferencePath)&&System.Text.Json.JsonSerializer.Deserialize<LcdPreferences>(File.ReadAllText(LcdPreferencePath)) is { } p){lcdMediaPath=p.Media;lcdPreferredDisplay=p.Display;if(lcdMediaPath!=null)LcdMediaLabel.Text=Path.GetFileName(lcdMediaPath);}}catch(Exception ex){LcdStatus.Text=ex.Message;}
+  LcdDisplays.SelectionChanged+=(_,_)=>{if(!CanSavePreferences||lcdScanning)return;lcdPreferredDisplay=(LcdDisplays.SelectedItem as LcdDisplay)?.Name;SaveLcdPreferences();};
+  ScanLcd(this,new RoutedEventArgs());
+ }
+ void SaveLcdPreferences(){try{WritePreferences(LcdPreferencePath,new LcdPreferences(lcdMediaPath,lcdPreferredDisplay));}catch(Exception ex){LcdStatus.Text=ex.Message;}}
  LcdGif? lcdGif;
  MediaElement? lcdVideo;
  sealed record LcdDisplay(string Name,System.Drawing.Rectangle Bounds,bool Primary){
@@ -33,12 +42,12 @@ public partial class MainWindow {
    string ext=Path.GetExtension(dialog.FileName).ToLowerInvariant();
    bool video=ext is ".mp4" or ".wmv" or ".m4v";
    lcdMediaPath=video?ValidateWallpaperVideo(dialog.FileName):ValidateLcdImage(dialog.FileName);
-   LcdMode.SelectedIndex=video?3:2;LcdMediaLabel.Text=Path.GetFileName(lcdMediaPath);LcdStatus.Text="Media selected.";
+   LcdMode.SelectedIndex=video?3:2;LcdMediaLabel.Text=Path.GetFileName(lcdMediaPath);SaveLcdPreferences();LcdStatus.Text="Media selected.";
   }catch(Exception ex){LcdStatus.Text=ex.Message;}
  }
  void ScanLcd(object sender,RoutedEventArgs e){
   var displays=Forms.Screen.AllScreens.Select(s=>new LcdDisplay(s.DeviceName,s.Bounds,s.Primary)).ToArray();
-  LcdDisplays.ItemsSource=displays;LcdDisplays.SelectedItem=displays.FirstOrDefault(x=>!x.Primary);LcdStatus.Text=$"{displays.Length} Windows displays.";
+  lcdScanning=true;try{LcdDisplays.ItemsSource=displays;lcdPreferredDisplay??=displays.FirstOrDefault(x=>!x.Primary)?.Name;LcdDisplays.SelectedItem=displays.FirstOrDefault(x=>x.Name==lcdPreferredDisplay);}finally{lcdScanning=false;}LcdStatus.Text=$"{displays.Length} Windows displays.";
  }
  static BitmapSource DecodeLcdImage(string file){
   using var input=File.OpenRead(ValidateLcdImage(file));
